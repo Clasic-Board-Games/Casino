@@ -33,7 +33,7 @@ export class Hub extends LobbyRoom {
       const p = this.online.get(c.sessionId); if (!p) return;
       try { c.send('history', await bank.backend.history(p.id)); } catch { c.send('history', []); }
     });
-    this.onMessage('quickSeat', async (c, m: { game: GameId; tier?: Tier; friends?: string[] }) => {
+    this.onMessage('quickSeat', async (c, m: { game: GameId; tier?: Tier; friends?: string[]; crapless?: boolean }) => {
       const p = this.online.get(c.sessionId); if (!p) return;
       try { c.send('seat', { roomId: await this.quickSeat(p, m) }); } catch (e: any) { c.send('seat', { error: e.message }); }
     });
@@ -100,17 +100,20 @@ export class Hub extends LobbyRoom {
 
   /**
    * Quick Seat: the best open table for this game and room (a family member or friend sitting there first,
-   * then the most people), or a new table with bots.
+   * then the most people), or a new table with bots. Craps games match Classic or Crapless as picked.
    */
-  async quickSeat(p: Player, m: { game: GameId; tier?: Tier; friends?: string[] }): Promise<string> {
+  async quickSeat(p: Player, m: { game: GameId; tier?: Tier; friends?: string[]; crapless?: boolean }): Promise<string> {
     if (!GAMES.includes(m?.game)) throw new Error('Pick a table game.');
     const tier = TIERS.includes(m.tier as Tier) ? (m.tier as Tier) : 'low';
+    const dice = GAME_INFO[m.game].kind === 'dice';
+    const crapless = dice && m.crapless === true;
     const friends = new Set((Array.isArray(m.friends) ? m.friends : []).map(String).slice(0, 500));
     const rooms = await matchMaker.query({ name: m.game });
     let best: { id: string; score: number } | null = null;
     for (const r of rooms) {
       const md = r.metadata as TableMeta | undefined;
       if (!md || md.tier !== tier || md.open <= 0 || r.locked) continue;
+      if (dice && !!md.crapless !== crapless) continue;
       if (md.seats.some(s => s.id === p.id)) return r.roomId;
       const fam = md.seats.some(s => !s.bot && ((p.fam && s.fam === p.fam) || (s.id && friends.has(s.id))));
       const score = (fam ? 1000 : 0) + md.humans * 10 + md.open;
@@ -118,7 +121,7 @@ export class Hub extends LobbyRoom {
     }
     if (best && best.score >= 1000) return best.id;
     // No family or friends table: a fresh table with bots, so you can play right away.
-    const room = await matchMaker.createRoom(m.game, { tier, bots: GAME_INFO[m.game].kind === 'holdem' ? 2 : 3 });
+    const room = await matchMaker.createRoom(m.game, { tier, ...(dice ? { crapless } : {}), bots: GAME_INFO[m.game].kind === 'holdem' ? 2 : 3 });
     return room.roomId;
   }
 }

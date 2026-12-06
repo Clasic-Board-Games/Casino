@@ -96,11 +96,28 @@ export function initHub() {
   renderBank(); renderTables(); renderBoard();
 }
 
-function quickSeat(game: GameId) {
+function quickSeat(game: GameId, crapless?: boolean) {
   if (!hub) return toast('Connecting to the casino…', { error: true });
+  if (GAME_INFO[game].kind === 'dice' && crapless === undefined) return pickCraps(game);
   const friends = bridgeFriends();
-  hub.send('quickSeat', { game, tier, friends });
+  hub.send('quickSeat', { game, tier, friends, ...(crapless === undefined ? {} : { crapless }) });
   toast(`Finding you a seat at ${GAME_INFO[game].name}…`, { ms: 1800 });
+}
+
+/** Craps Quick Seat asks which game first: Classic or Crapless. */
+function pickCraps(game: GameId) {
+  const last = localStorage.getItem('pm-crapless') === '1';
+  const { el, close } = modal(`<h2>${esc(GAME_INFO[game].name)} Quick Seat</h2><p class="note">Which craps game would you like?</p>
+    <div class="pickcraps">
+      <button class="${last ? '' : 'pri'}" data-pick="classic"><b>Classic</b><span>2, 3 and 12 are craps, 7 or 11 wins on the come-out.</span></button>
+      <button class="${last ? 'pri' : ''}" data-pick="crapless"><b>Crapless</b><span>Only 7 wins on the come-out. 2, 3, 11 and 12 become points.</span></button>
+    </div>`);
+  el.addEventListener('click', e => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pick]'); if (!b) return;
+    const crapless = b.dataset.pick === 'crapless';
+    localStorage.setItem('pm-crapless', crapless ? '1' : '0');
+    close(); quickSeat(game, crapless);
+  });
 }
 
 /** People the launcher counts as family or friends (it sends them for avatars and invites). */
