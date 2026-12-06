@@ -193,7 +193,7 @@ export class BlackjackTable extends CasinoTable {
 
   protected gameView(you: number | null): Partial<TableView> {
     const hands: Record<number, any[]> = {};
-    for (const [k, hs] of this.hands) hands[k] = hs.map(h => ({ cards: h.cards, bet: h.bet, doubled: h.doubled, done: h.done, res: h.res, ...blackjack.total(h.cards) }));
+    for (const [k, hs] of this.hands) hands[k] = hs.map(h => ({ cards: h.cards, bet: h.bet, doubled: h.doubled, done: h.done, res: h.res, total: blackjack.total(h.cards).t, soft: blackjack.total(h.cards).soft }));
     const dealer = this.holeOpen ? this.dealer : this.dealer.map((c, i) => (i === 1 ? { r: 0, s: 'S' as const } : c));
     let hint: string | null = null;
     if (you != null && this.turn?.seat === you) {
