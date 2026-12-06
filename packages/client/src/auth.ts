@@ -4,9 +4,9 @@ const KEY = 'pm-token';
 let token = '';
 let refreshT = 0;
 
-export interface Me { id: string; name: string }
+export interface Me { id: string; name: string; fam: string | null }
 
-function decode(t: string): { sub: string; name: string; exp: number } | null {
+function decode(t: string): { sub: string; name: string; exp: number; fam?: unknown } | null {
   try {
     const p = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     return JSON.parse(decodeURIComponent(escape(atob(p))));
@@ -30,7 +30,7 @@ function use(t: string | null): Me | null {
   sessionStorage.setItem(KEY, t);
   clearTimeout(refreshT);
   refreshT = window.setTimeout(refresh, Math.max(10_000, c.exp * 1000 - Date.now() - 5 * 60_000));
-  return { id: c.sub, name: c.name };
+  return { id: c.sub, name: c.name, fam: c.fam == null ? null : String(c.fam) };
 }
 
 async function refresh() {

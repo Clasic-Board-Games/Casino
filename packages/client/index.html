@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1024">
+<title>Paper Moon Casino</title>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&family=Marcellus&family=Alfa+Slab+One&display=swap" rel="stylesheet">
+</head>
+<body>
+<!-- Casino floor -->
+<section id="floor" class="view on">
+  <header class="fhead">
+    <div class="brand"><span data-moon="40"></span><div><b>Paper Moon</b><span>CASINO</span></div></div>
+    <div class="grow"></div>
+    <div class="hbank" title="Your chip bank"><span class="dot"></span><b data-bank>—</b></div>
+    <button class="icon" id="floorAv" title="Audio and video settings" aria-label="Audio and video settings">🎧</button>
+    <span class="mename" id="meName"></span>
+  </header>
+  <div id="hubState" class="note center" role="status"></div>
+  <div id="lockedMsg" class="lockedmsg"><span data-moon="72"></span><h2>The casino is closed for this account</h2><p>A parent can turn it on in the launcher's Family page.</p></div>
+  <main class="fgrid">
+    <div class="fmain">
+      <section class="panel bank" id="bankBox" aria-label="Chip bank"></section>
+      <section id="friendBox" class="panel friends" hidden><h2>Friends' tables</h2><div id="friendTables"></div></section>
+      <section class="rooms">
+        <div class="rh"><h2>Rooms</h2><div class="tiers" id="tiers" role="tablist" aria-label="Room"></div></div>
+        <div class="gcards" id="gameCards"></div>
+      </section>
+      <section class="panel live"><h2>Live tables</h2><div id="liveTables"></div></section>
+    </div>
+    <aside class="fside">
+      <section class="panel boards">
+        <div class="bh"><h2>Chip boards</h2></div>
+        <div class="tabs" id="boardTabs">
+          <div class="seg mini"><button data-scope="family" class="on">Family</button><button data-scope="site">Everyone</button></div>
+          <div class="seg mini"><button data-board="chips" class="on">Biggest banks</button><button data-board="win">Biggest wins</button></div>
+        </div>
+        <div id="boardList"></div>
+      </section>
+      <section class="panel fchatbox">
+        <h2>Floor chat</h2>
+        <div class="note" id="online"></div>
+        <div class="chatlog" id="fchat" aria-live="polite"></div>
+        <form id="fsay" class="say"><input id="fmsg" maxlength="200" placeholder="Say something to the floor" aria-label="Floor chat message"><button class="pri">Send</button></form>
+      </section>
+    </aside>
+  </main>
+</section>
+
+<!-- Table -->
+<section id="table" class="view">
+  <header class="thead">
+    <button class="icon" id="tback" title="Back to the floor" aria-label="Back to the floor">←</button>
+    <div class="tlogo" id="tlogo"></div>
+    <div class="tt"><b id="tname"></b><span id="tsub"></span></div>
+    <div class="grow"></div>
+    <div class="timer" id="timer" hidden aria-label="Time left"><b></b></div>
+    <div class="hbank" title="Chips you can bet"><span class="dot"></span><b id="tbank">—</b></div>
+    <button class="icon" id="micBtn" hidden title="Microphone" aria-label="Microphone" aria-pressed="false">🎙</button>
+    <button class="icon" id="avBtn" title="Audio and video settings" aria-label="Audio and video settings">🎧</button>
+    <button class="icon" id="chatBtn" title="Chat and seats" aria-label="Chat and seats">💬</button>
+    <button class="icon" id="rulesBtn" title="Rules" aria-label="Rules">?</button>
+    <button class="soft" id="standBtn">Stand up</button>
+    <button class="soft" id="leaveBtn">Leave</button>
+  </header>
+  <div class="tmsgbar"><b id="tmsg"></b><span id="tsub2"></span></div>
+  <div class="tbody">
+    <div class="feltwrap"><div id="felt" class="felt"></div><div id="resultPop" class="resultpop" hidden></div></div>
+    <aside class="tside">
+      <div class="th"><h3>At the table</h3><button class="icon" id="talkClose" aria-label="Close">✕</button></div>
+      <div id="seatList" class="seatlist"></div>
+      <div class="chatlog" id="tchat" aria-live="polite"></div>
+      <div class="emo" id="temo"><button>👏</button><button>🎲</button><button>🔥</button><button>😂</button><button>🍀</button><button>GG</button></div>
+      <form id="tsay" class="say"><input id="tmsgIn" maxlength="200" placeholder="Say something" aria-label="Table chat message"><button class="pri">Send</button></form>
+    </aside>
+  </div>
+  <footer id="rack" class="rack"></footer>
+  <div id="rotate" class="rotate"><div><div class="phoneicon">📱↻</div><p>Turn your phone sideways for this table.</p><button class="soft" id="rotateGo">Play upright anyway</button></div></div>
+</section>
+
+<div id="login" hidden><div class="box"><span data-moon="72"></span><h2>Paper Moon Casino</h2><p id="loginMsg">Open the casino from your game launcher to sign in.</p>
+  <form id="devLogin" class="say" hidden><input id="devName" maxlength="24" placeholder="Your name (dev sign-in)" aria-label="Your name"><button class="pri">Play</button></form></div></div>
+<div id="toast" role="status" hidden></div>
+<div id="M" class="modal" hidden></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

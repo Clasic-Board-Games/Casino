@@ -48,6 +48,9 @@ const BOT_NAMES = ['Mom', 'Jake', 'Grandpa', 'Nana Jo', 'Grandpa Lou', 'Mia', 'A
 export const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, Math.max(0, ms * config.pace)));
 const RECONNECT_SECONDS = 60;
 
+/** Friendly default names for tables nobody named. */
+const TABLE_NAMES = ['Crescent', 'Starlight', 'Lantern', 'Comet', 'Harbor', 'Orchid', 'Juniper', 'Moonbeam', 'Aurora', 'Nightjar', 'Velvet', 'Meteor', 'Lucky Seven', 'Silver', 'Twilight', 'Halo'];
+
 export abstract class CasinoTable extends Room {
   abstract game: GameId;
   tier: Tier = 'low';
@@ -102,7 +105,7 @@ export abstract class CasinoTable extends Room {
     this.seats = Array.from({ length: this.seatCount }, () => null);
     this.configure(o ?? {});
     const n = String(o?.name ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40);
-    this.tableName = n || `${GAME_INFO[this.game].name} · ${LIMITS[this.tier].label} ${this.roomId.slice(0, 3).toUpperCase()}`;
+    this.tableName = n || `${TABLE_NAMES[[...this.roomId].reduce((a, ch) => a + ch.charCodeAt(0), 0) % TABLE_NAMES.length]} table`;
     this.maxClients = this.seatCount + 12;
     this.autoDispose = true;
     this.fillBots();
