@@ -10,12 +10,16 @@ import type { Felt } from './index.js';
 import { dealt, fit, patch, q, resetDealt } from './util.js';
 
 const W = 1000; const H = 620;
+/** A wider, flatter stage for a phone held sideways (short screens), so the table fills the felt. */
+const SW = 1600; const SH = 540;
+let short = false;
 const LABEL: Record<string, string> = { ante: 'Ante', blind: 'Blind', trips: 'Trips', play: 'Play' };
 const BTN: Record<string, string> = { check: 'Check', play4: 'Play 4×', play3: 'Play 3×', play2: 'Play 2×', play1: 'Play 1×', fold: 'Fold' };
 const LEGAL: Record<string, string[]> = { pre: ['check', 'play3', 'play4'], flop: ['check', 'play2'], river: ['fold', 'play1'] };
 
 function seatPos(i: number, n: number) {
   const a = (32 + (116 * i) / (n - 1)) * Math.PI / 180;
+  if (short) return { x: SW / 2 + 700 * Math.cos(a), y: -30 + 440 * Math.sin(a), rot: 0 };
   return { x: W / 2 + 430 * Math.cos(a), y: -60 + 520 * Math.sin(a), rot: (a * 180) / Math.PI - 90 };
 }
 
@@ -38,9 +42,9 @@ function seatHtml(v: TableView, i: number) {
       </div>
       <div class="sp play"><span class="lbl">PLAY</span>${seatChips(i, 'play', 28)}</div>
     </div>
-    <div class="hole">${h?.hole ? h.hole.map((c, j) => card(c, 44, j >= from ? 'deal' : '', j)).join('') : ''}</div>
+    <div class="hecol"><div class="hole">${h?.hole ? h.hole.map((c, j) => card(c, 44, j >= from ? 'deal' : '', j)).join('') : ''}</div>
     ${res ? `<div class="heres ${res.net > 0 ? 'win' : res.net < 0 ? 'loss' : ''}"><b>${esc(res.hand)}</b>${res.outcome === 'fold' ? ' · fold' : ''}</div>` : h?.acted && !h.folded && v.holdem!.street !== 'show' ? '<div class="heres">✓</div>' : ''}
-    <div class="plate">${s ? esc(s.name) + (s.bot ? ' · bot' : '') : 'Open seat'}</div>
+    </div><div class="plate">${s ? esc(s.name) + (s.bot ? ' · bot' : '') : 'Open seat'}</div>
   </div>`;
 }
 
@@ -59,7 +63,12 @@ export const holdemFelt: Felt = {
   },
   render(v, el) {
     const he = v.holdem!;
-    fit(q(el, '.felt-he')!, q(el, '[data-stage]')!, W, H);
+    const box = q(el, '.felt-he')!; const stage = q(el, '[data-stage]')!;
+    const wasShort = short;
+    short = box.clientHeight < 340 && box.clientWidth > box.clientHeight * 2;
+    stage.classList.toggle('short', short);
+    if (short !== wasShort) q(el, '[data-seats]')!.innerHTML = '';
+    fit(box, stage, short ? SW : W, short ? SH : H);
     const dc = he.dealer ?? [];
     const df = dealt(`he-${v.roomId}-${v.round}-dealer`, dc.filter(c => c.r).length);
     patch(q(el, '[data-dealer]'), dc.map((c, j) => card(c, 52, c.r && j >= df ? 'flip' : '', j)).join(''));
