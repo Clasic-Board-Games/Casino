@@ -515,3 +515,8 @@ body.lay-phone.portrait:not(.rotok)[data-view='table']:is([data-game='rollhouse'
 .phoneicon { font-size: 54px; }
 #table { position: relative; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+.pickcraps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.pickcraps button { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left; padding: 14px; min-height: 96px; }
+.pickcraps button b { font-size: 18px; } .pickcraps button span { font-size: 13px; font-weight: 400; opacity: .85; line-height: 1.35; }
+@media (max-width: 480px) { .pickcraps { grid-template-columns: 1fr; } }
