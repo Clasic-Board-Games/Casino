@@ -17,7 +17,7 @@ let insAnswered = -1;
 
 function seatPos(i: number, n: number) {
   const a = (35 + (110 * i) / (n - 1)) * Math.PI / 180;
-  return { x: W / 2 + 430 * Math.cos(a), y: -110 + 560 * Math.sin(a) };
+  return { x: W / 2 + 455 * Math.cos(a), y: -110 + 560 * Math.sin(a) };
 }
 
 /** Moves the seat at `you` legal right now (mirrors the server's rules; the server has the last word). */
@@ -48,8 +48,8 @@ function seatHtml(v: TableView, i: number) {
     const from = dealt(`bj-${v.roomId}-${v.round}-${i}-${k}`, h.cards.length);
     const active = turn && bj.turn!.hand === k;
     return `<div class="bjh${active ? ' active' : ''}${h.res ? ` r-${h.res}` : ''}">
+      <span class="tot${h.total > 21 ? ' bust' : ''}">${h.total ? (h.soft && h.total < 21 && !h.done ? `${h.total - 10}/${h.total}` : h.total) : ''}${h.res ? ` · ${RES[h.res] ?? h.res}` : ''}</span>
       <div class="hand fan">${h.cards.map((c, j) => card(c, 46, `${j >= from ? 'deal' : ''}${h.doubled && j === 2 ? ' sideways' : ''}`, j)).join('')}</div>
-      <span class="tot">${h.res ? RES[h.res] ?? h.res : h.total ? (h.soft && h.total < 21 ? `${h.total - 10}/${h.total}` : h.total) : ''}</span>
       ${hs.length > 1 ? `<span class="hbet">${h.bet.toLocaleString('en-US')}</span>` : ''}</div>`;
   }).join('');
   const side = bj.side[i]?.msg;
