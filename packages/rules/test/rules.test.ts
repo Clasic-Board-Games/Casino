@@ -52,6 +52,17 @@ describe('craps', () => {
     expect(r.state.point).toBe(11);
     expect(craps.cannotBet({ ...R, crapless: true }, off, {}, 'dp', 10, 'low')).toMatch(/Crapless/);
   });
+  it('pays true odds behind the line on every crapless point', () => {
+    // point, dice that make it, odds win on a 10 bet: 2/12 6:1, 3/11 3:1, 4/10 2:1, 5/9 3:2, 6/8 6:5
+    const cases: [number, number, number, number][] = [[2, 1, 1, 60], [12, 6, 6, 60], [3, 1, 2, 30], [11, 5, 6, 30],
+      [4, 2, 2, 20], [10, 4, 6, 20], [5, 2, 3, 15], [9, 4, 5, 15], [6, 2, 4, 12], [8, 3, 5, 12]];
+    for (const rules of [craps.ROLLHOUSE_RULES, craps.DOMEROLL_RULES]) {
+      for (const [pt, d1, d2, win] of cases) {
+        const r = craps.resolveRoll({ ...rules, crapless: true }, { point: pt, climb: [pt] }, { pass: 10, passOdds: 10 }, d1, d2);
+        expect(r.back).toBe(10 + 10 + 10 + win);
+      }
+    }
+  });
   it('locks pass after the point and limits odds', () => {
     const on = { point: 4, climb: [4] };
     expect(craps.lockedReason(on, { pass: 10 }, 'pass')).toMatch(/locked/);
