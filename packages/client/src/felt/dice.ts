@@ -48,7 +48,7 @@ function rollhouseZones(v: TableView) {
   (['small', 'tall', 'all'] as const).forEach((k, i) => out.push(zone(k, { cls: 'climb', style: M(i * 23.67, 0, 23.67, 11), lbl: `${craps.CLIMB[k].label.toUpperCase()} · ${craps.CLIMB[k].pays} to 1`, extra: '', sub: '' }).replace('</span><span class="zc"', `${climbLights(k)}</span><span class="zc"`)));
   nums.forEach((n, i) => {
     out.push(zone(`num${n}`, { cls: `num${n === 6 || n === 8 ? ' warm' : ''}`, style: M(i * bw, 12, bw, 18), lbl: String(n), sub: numSub(n), chips: `place${n} buy${n} lay${n}`, extra: `<span class="pk" data-puck="${n}"></span>` }));
-    out.push(zone(`odds${n}`, { cls: 'odds row', style: M(i * bw, 30, bw, 7), lbl: 'ODDS / LAY', chips: `comePt${n} comeOdds${n} dcPt${n} dcOdds${n}` }));
+    out.push(zone(`odds${n}`, { cls: 'odds row', style: M(i * bw, 30, bw, 7), lbl: `ODDS ${TRUE[n]}`, chips: `comePt${n} comeOdds${n} dcPt${n} dcOdds${n}` }));
   });
   out.push(d.crapless ? zone(null, { cls: 'note', style: M(0, 38, 71, 5), lbl: "CRAPLESS TABLE · NO DON'T BETS" })
     : zone('dc', { cls: 'row dark', style: M(0, 38, 71, 5), lbl: "DON'T COME BAR", sub: '12 pushes' }));
@@ -75,7 +75,7 @@ function rollhouseZones(v: TableView) {
 
 // ---- Domeroll: dome on top, flat layout below (desktop) or the upright phone layout ------------------------------
 function domeNums(v: TableView, phone: boolean) {
-  return numbersOf(v).map(n => `<div class="dnum">${zone(`num${n}`, { cls: `nb${n === 6 || n === 8 ? ' warm' : ''}`, lbl: String(n), sub: numSub(n), chips: `place${n} buy${n} lay${n}`, extra: `<span class="pk" data-puck="${n}"></span>` })}${zone(`odds${n}`, { cls: 'odds row', lbl: phone ? 'ODDS' : 'ODDS / LAY', chips: `comePt${n} comeOdds${n} dcPt${n} dcOdds${n}` })}</div>`).join('');
+  return numbersOf(v).map(n => `<div class="dnum">${zone(`num${n}`, { cls: `nb${n === 6 || n === 8 ? ' warm' : ''}`, lbl: String(n), sub: numSub(n), chips: `place${n} buy${n} lay${n}`, extra: `<span class="pk" data-puck="${n}"></span>` })}${zone(`odds${n}`, { cls: 'odds row', lbl: phone ? TRUE[n] : `ODDS ${TRUE[n]}`, chips: `comePt${n} comeOdds${n} dcPt${n} dcOdds${n}` })}</div>`).join('');
 }
 const fieldInner = (v: TableView) => `<span class="zl fl">FIELD</span><span class="zl fn"><b class="fring">2</b> 3 · 4 · 9 · 10 · 11 <b class="fring">12</b></span><span class="zs">${v.dice!.fieldTwelve === 3 ? '2 pays double · 12 pays triple' : '2 and 12 pay double'}</span>`;
 function climbBox(v: TableView) {
@@ -174,8 +174,8 @@ function make(rollhouse: boolean): Felt {
       }
       for (const pk of stage.querySelectorAll<HTMLElement>('[data-puck]')) patch(pk, d.point === Number(pk.dataset.puck) ? '<span class="puck on">ON</span>' : '');
       const om = d.point ? (d.odds === '345' ? (d.point === 6 || d.point === 8 ? 5 : d.point === 5 || d.point === 9 ? 4 : 3) : parseInt(d.odds)) : 0;
-      patch(q(stage, '[data-posub]'), d.point ? `up to ${om}x · true odds` : 'after the point');
-      patch(q(stage, '[data-lasub]'), d.point ? 'true odds' : 'after the point');
+      patch(q(stage, '[data-posub]'), d.point ? `pays ${TRUE[d.point]} · up to ${om}x` : 'after the point');
+      patch(q(stage, '[data-lasub]'), d.point ? `pays ${LAYP[d.point]}` : 'after the point');
       patch(q(stage, '[data-offpuck]'), d.point == null ? '<span class="puck off">OFF</span>' : '');
       patch(q(stage, '[data-pt]'), d.point == null ? '<b>OFF</b><span>POINT</span>' : `<b>${d.point}</b><span>POINT</span>`);
       q(stage, '[data-pt]')?.classList.toggle('on', d.point != null);
@@ -247,8 +247,8 @@ function make(rollhouse: boolean): Felt {
       return `<h2>${rollhouse ? 'Rollhouse' : 'Domeroll'} rules</h2>
         <p>${rollhouse ? 'A shooter throws two dice down the table. The shooter rolls when ready or when the roll timer runs out; the dice pass to the next seat on a seven out.' : 'Two dice tumble in the glass dome and every seat bets the same roll. Bets close when the timer runs out (or everyone presses Ready).'}</p>
         <h3>Line bets</h3><p>Come-out roll: Pass wins on 7${d.crapless ? '' : ' or 11, loses on 2, 3 or 12'}; any other number becomes the point. Pass then wins if the point repeats before a 7. ${d.crapless ? 'Crapless: 2, 3, 11 and 12 are points too, and there are no don\'t bets.' : "Don't pass is the opposite (12 pushes)."} Come and Don't come work the same once a point is on.</p>
-        <h3>Odds</h3><p>${d.odds === '345' ? '3-4-5x: up to 3x on 4 and 10, 4x on 5 and 9, 5x on 6 and 8.' : `Up to ${d.odds} your flat bet.`} Odds pay true odds: 2 to 1 on 4/10, 3 to 2 on 5/9, 6 to 5 on 6/8. PASS ODDS sits beside the Pass line, LAY ODDS beside the Don't pass bar, and come odds on the gold strip under each number.</p>
-        <h3>Numbers</h3><p>Place 4/10 pays 9 to 5, 5/9 7 to 5, 6/8 7 to 6.${d.buyLay ? ' Buy pays true odds and Lay wins on a 7 at true odds, both with 5% taken from wins only.' : ''} Place and buy bets are off on the come-out roll. Big 6 and Big 8 pay even money and always work.</p>
+        <h3>Odds</h3><p>${d.odds === '345' ? '3-4-5x: up to 3x on 4 and 10, 4x on 5 and 9, 5x on 6 and 8.' : `Up to ${d.odds} your flat bet.`} Odds pay true odds: ${d.crapless ? '6 to 1 on 2/12, 3 to 1 on 3/11, ' : ''}2 to 1 on 4/10, 3 to 2 on 5/9, 6 to 5 on 6/8 (each number's odds payout is printed on its gold strip).${d.crapless ? ' On a crapless table you can take up to 3x odds on 2, 3, 11 and 12.' : ''} PASS ODDS sits beside the Pass line, LAY ODDS beside the Don't pass bar, and come odds on the gold strip under each number.</p>
+        <h3>Numbers</h3><p>Place ${d.crapless ? '2/12 pays 11 to 2, 3/11 11 to 4, ' : ''}4/10 pays 9 to 5, 5/9 7 to 5, 6/8 7 to 6.${d.buyLay ? ' Buy pays true odds and Lay wins on a 7 at true odds, both with 5% taken from wins only.' : ''} Place and buy bets are off on the come-out roll. Big 6 and Big 8 pay even money and always work.</p>
         <h3>One roll and hardways</h3><p>Field: 3, 4, 9, 10, 11 pay even, 2 pays double, 12 pays ${d.fieldTwelve === 3 ? 'triple' : 'double'}. Any 7 4 to 1, Any craps 7 to 1, Aces and Boxcars 30 to 1, Ace-Deuce and Yo 15 to 1.${d.buyLay ? ' Horn (one unit each on 2, 3, 11, 12) and C &amp; E (craps 7 to 1, 11 15 to 1).' : ''} Hard 6/8 9 to 1, hard 4/10 7 to 1.</p>
         <h3>The Climb</h3><p>Opens after a seven, before the next roll. Low Climb (2, 3, 4, 5, 6 before a 7) and High Climb (8, 9, 10, 11, 12) pay 34 to 1, Full Climb (all ten) pays 175 to 1.</p>
         <h3>Taking bets down</h3><p>Drag a bet to the chip rack or off the table. Right-click or long-press takes one chip. Pass line bets after a point, come bets on a number and a running Climb are locked.</p>

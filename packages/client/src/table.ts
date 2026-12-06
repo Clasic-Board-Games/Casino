@@ -28,12 +28,19 @@ export const tableRoom = () => room;
 export const send = (type: string, m?: unknown) => room?.send(type, m);
 export const mySeat = () => (V && V.you != null ? V.seats[V.you] : null);
 
+let joinSeq = 0;
 export async function openTable(roomId: string, watch = false) {
   if (room?.roomId === roomId) { location.hash = 'table'; return; }
+  // Only the latest open wins: a double tap or two seat replies must never leave two table connections
+  // running, or views from both interleave and your bets seem to vanish and come back.
+  const my = ++joinSeq;
   await leaveTable();
+  let r: Room;
   try {
-    room = await authed().joinById(roomId, { watch });
-  } catch (e: any) { toast(e.message ?? 'Could not join that table.', { error: true }); return; }
+    r = await authed().joinById(roomId, { watch });
+  } catch (e: any) { if (my === joinSeq) toast(e.message ?? 'Could not join that table.', { error: true }); return; }
+  if (my !== joinSeq || room) { void r.leave(true).catch(() => {}); return; }
+  room = r;
   attach(room);
   location.hash = 'table';
 }
@@ -44,7 +51,7 @@ function attach(r: Room) {
   remember(r);
   chat = []; undo = []; V = null; felt = null; lastRound = -1;
   $('#felt').innerHTML = ''; $('#tchat').innerHTML = '';
-  r.onMessage('view', (v: TableView) => onView(v));
+  r.onMessage('view', (v: TableView) => { if (room === r) onView(v); });
   r.onMessage('toast', (m: { text: string; error?: boolean; spot?: string; broke?: boolean }) => {
     toast(m.text, { error: m.error });
     if (m.spot) shake(m.spot, false);

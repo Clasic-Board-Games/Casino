@@ -53,7 +53,7 @@ export async function connectHub(seat: (roomId: string) => void) {
   });
   hub.onMessage('board', (b: any) => { boardRows = b.rows ?? []; renderBoard(); });
   hub.onMessage('history', (h: any[]) => showHistory(h));
-  hub.onMessage('seat', (r: { roomId?: string; error?: string }) => { if (r.roomId) onSeat?.(r.roomId); else toast(r.error ?? 'No seat right now.', { error: true }); });
+  hub.onMessage('seat', (r: { roomId?: string; error?: string }) => { seatPending = 0; if (r.roomId) onSeat?.(r.roomId); else toast(r.error ?? 'No seat right now.', { error: true }); });
   hub.onMessage('chatHistory', (l: any[]) => { chat = l; renderChat(); });
   hub.onMessage('chat', (l: any) => { chat.push(l); if (chat.length > 100) chat.shift(); renderChat(); });
   hub.onMessage('online', (l: any[]) => { online = l; renderOnline(); renderTables(); });
@@ -96,9 +96,12 @@ export function initHub() {
   renderBank(); renderTables(); renderBoard();
 }
 
+let seatPending = 0;
 function quickSeat(game: GameId, crapless?: boolean) {
   if (!hub) return toast('Connecting to the casino…', { error: true });
   if (GAME_INFO[game].kind === 'dice' && crapless === undefined) return pickCraps(game);
+  if (Date.now() < seatPending) return; // one Quick Seat at a time (a double tap made two tables)
+  seatPending = Date.now() + 4000;
   const friends = bridgeFriends();
   hub.send('quickSeat', { game, tier, friends, ...(crapless === undefined ? {} : { crapless }) });
   toast(`Finding you a seat at ${GAME_INFO[game].name}…`, { ms: 1800 });
