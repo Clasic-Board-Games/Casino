@@ -1,0 +1,18 @@
+{
+  "name": "paper-moon-casino",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Paper Moon Casino: five play-money 3D casino tables (dome dice, craps, baccarat, blackjack, hold'em vs the house) with one shared chip bank, for family play",
+  "workspaces": ["packages/rules", "packages/server", "packages/launcher-mock", "packages/client"],
+  "scripts": {
+    "build": "npm run build -w @paper-moon/rules && npm run build -w @paper-moon/server && npm run build -w @paper-moon/launcher-mock && npm run build -w @paper-moon/client",
+    "test": "npm test -w @paper-moon/rules && npm test -w @paper-moon/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev": "npm run build -w @paper-moon/rules && concurrently -n launcher,server,client -c blue,green,magenta \"npm run dev -w @paper-moon/launcher-mock\" \"npm run dev -w @paper-moon/server\" \"npm run dev -w @paper-moon/client\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": { "node": ">=20" }
+}

@@ -1,0 +1,101 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Client, type Room } from 'colyseus.js';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { config } from '../src/config.js';
+
+let port = 0;
+let shutdown: () => Promise<void>;
+
+beforeAll(async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'paper-moon-'));
+  Object.assign(config, { devAuth: true, dataDir: dir, pace: 0.02 });
+  Object.assign(config.launcher, { apiUrl: '' });
+  const { bank } = await import('../src/bank.js');
+  (bank as any).dir = path.join(dir, 'chips');
+  await bank.start(100);
+  const { createApp } = await import('../src/app.js');
+  const { gameServer } = createApp();
+  port = 30000 + Math.floor(Math.random() * 20000);
+  await gameServer.listen(port);
+  shutdown = async () => { bank.stop(); await gameServer.gracefullyShutdown(false); };
+});
+afterAll(async () => { await shutdown?.(); });
+
+function client(name: string) {
+  const c = new Client(`ws://127.0.0.1:${port}`);
+  c.auth.token = `dev:${name}`;
+  return c;
+}
+const next = <T = any>(room: Room, type: string, pred: (m: T) => boolean = () => true, ms = 15000) => new Promise<T>((res, rej) => {
+  const t = setTimeout(() => rej(new Error(`timeout waiting for ${type}`)), ms);
+  const off = room.onMessage(type, (m: T) => { if (pred(m)) { clearTimeout(t); off(); res(m); } });
+});
+const ignore = (room: Room, ...types: string[]) => types.forEach(t => room.onMessage(t, () => {}));
+
+describe('Paper Moon Casino server', () => {
+  it('hub: wallet with the daily streak, top-up refused over 5,000, quick seat', async () => {
+    const c = client('Ana');
+    const hub = await c.joinOrCreate('hub');
+    ignore(hub, 'me', 'chatHistory', 'online', 'rooms', '+', '-');
+    const w = await next<any>(hub, 'wallet');
+    expect(w.chips).toBe(10100);
+    expect(w.checkin.bonus).toBe(100);
+    hub.send('claim', { kind: 'topup' });
+    const cl = await next<any>(hub, 'claimed');
+    expect(cl.ok).toBe(false);
+    hub.send('quickSeat', { game: 'domeroll', tier: 'low' });
+    const seat = await next<any>(hub, 'seat');
+    expect(seat.roomId).toBeTruthy();
+    await hub.leave();
+  });
+
+  it('Domeroll: a pass line bet rides the dome and settles with the chip bank', async () => {
+    const c = client('Ben');
+    const hub = await c.joinOrCreate('hub');
+    ignore(hub, 'me', 'chatHistory', 'online', 'rooms', '+', '-', 'claimed');
+    await next(hub, 'wallet');
+    const t = await c.create('domeroll', { tier: 'low', bots: 2, betSeconds: 8 });
+    ignore(t, 'chat', 'chat:history', 'pong', 'locked');
+    let v = await next<any>(t, 'view', m => m.you != null);
+    expect(v.seats.filter((s: any) => s?.bot)).toHaveLength(2);
+    t.send('bet', { spot: 'pass', amount: 25 });
+    v = await next<any>(t, 'view', m => m.seats[m.you].bets.pass === 25);
+    expect(v.seats[v.you].bank).toBe(10100 - 25);
+    // Can't take more than the bank, can't exceed the limit.
+    t.send('bet', { spot: 'field', amount: 600 });
+    const toast = await next<any>(t, 'toast');
+    expect(toast.text).toMatch(/limit/);
+    t.send('ready');
+    const rolled = await next<any>(t, 'view', m => m.dice.roll != null && m.phase === 'result', 20000);
+    const me = rolled.seats[rolled.you];
+    const felt = Object.values(me.bets as Record<string, number>).reduce((a, b) => a + b, 0);
+    expect(me.bank + felt).toBe(10100 + me.lastNet);
+    await t.leave();
+    await hub.leave();
+  });
+
+  it('Velvet Nine, Velvet Ace and Showdown play full rounds', async () => {
+    for (const [game, spot] of [['velvet-nine', 'B'], ['velvet-ace', 'main'], ['showdown', 'ante']] as const) {
+      const c = client(`Cy-${game}`);
+      const t = await c.create(game, { tier: 'low', bots: 1 });
+      ignore(t, 'chat', 'chat:history', 'pong', 'locked', 'toast');
+      await next<any>(t, 'view', m => m.you != null);
+      t.send('bet', { spot, amount: 25 });
+      await next<any>(t, 'view', m => m.seats[m.you].bets[spot] === 25);
+      // Play along: stand in blackjack, check/fold in hold'em, decline insurance.
+      t.onMessage('view', (m: any) => {
+        if (m.bj?.insurance) t.send('insurance', { take: false });
+        if (m.bj?.turn?.seat === m.you) t.send('act', { action: 'stand' });
+        if (m.holdem && ['pre', 'flop', 'river'].includes(m.holdem.street) && !m.holdem.seats[m.you]?.acted) t.send('decide', { action: m.holdem.street === 'river' ? 'play1' : 'check' });
+      });
+      t.send('ready');
+      const done = await next<any>(t, 'view', m => m.phase === 'result' && m.seats[m.you].lastNet != null, 30000);
+      const me = done.seats[done.you];
+      expect(Object.keys(me.bets)).toHaveLength(0);
+      expect(typeof me.lastNet).toBe('number');
+      await t.leave();
+    }
+  }, 60000);
+});
