@@ -1,7 +1,7 @@
 // Showdown Hold'em: hold'em against the house on a half-moon table with six seats. Per seat (NJ layout) Trips
 // nearest the dealer, Ante = Blind side by side, Play nearest the player. Check / Play 4x-3x before the flop,
 // Check / Play 2x on the flop, Fold / Play 1x on the river; 40 second decisions; optional suggested play.
-import { type TableView } from '@paper-moon/rules';
+import { LIMITS, type TableView } from '@paper-moon/rules';
 import { card } from '../cards.js';
 import { saveSetting, settings } from '../launcher.js';
 import { V, send, seatChips } from '../table.js';
@@ -77,7 +77,7 @@ export const holdemFelt: Felt = {
     patch(q(el, '[data-board]'), Array.from({ length: 5 }, (_, j) => he.board[j] ? card(he.board[j], 58, j >= bf ? 'deal' : '', j - bf) : '<div class="slot"></div>').join(''));
     patch(q(el, '[data-hecall]'), he.street === 'pre' ? 'Before the flop' : he.street === 'flop' ? 'The flop' : he.street === 'river' ? 'Turn and river' : '');
     patch(q(el, '[data-seats]'), v.seats.map((_, i) => seatHtml(v, i)).join(''));
-    patch(q(el, '[data-limit]'), `<b>${v.tier.toUpperCase()}</b><span>Trips on every table</span>`);
+    patch(q(el, '[data-limit]'), `<b>${LIMITS[v.tier].label.toUpperCase()}</b><span>Trips on every table</span>`);
   },
   actions(v) {
     const he = v.holdem!;

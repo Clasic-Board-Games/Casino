@@ -2,12 +2,11 @@
 // rescue), chip boards, floor chat, and Quick Seat (your family's or friends' table first, else a new table
 // with bots).
 import { LobbyRoom, matchMaker, type AuthContext, type Client } from '@colyseus/core';
-import { GAMES, GAME_INFO, type GameId, type TableMeta, type Tier } from '@paper-moon/rules';
+import { GAMES, GAME_INFO, TIERS, type GameId, type TableMeta, type Tier } from '@paper-moon/rules';
 import { verifyPlayerToken, type Player } from '../auth.js';
 import { bank } from '../bank.js';
 
 interface Line { at: number; id: string; name: string; text: string }
-const TIERS: Tier[] = ['low', 'mid', 'high'];
 
 export class Hub extends LobbyRoom {
   online = new Map<string, Player>();

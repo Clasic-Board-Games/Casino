@@ -17,13 +17,14 @@ export const GAME_INFO: Record<GameId, GameInfo> = {
 };
 
 /** Low, Mid and High rooms: table limits keep a big bank from taking over a family table. */
-export type Tier = 'low' | 'mid' | 'high';
-export const TIERS: Tier[] = ['low', 'mid', 'high'];
+export type Tier = 'low' | 'mid' | 'high' | 'roller';
+export const TIERS: Tier[] = ['low', 'mid', 'high', 'roller'];
 export interface Limits { min: number; max: number; side: number; label: string }
 export const LIMITS: Record<Tier, Limits> = {
   low: { min: 5, max: 500, side: 100, label: 'Low' },
   mid: { min: 25, max: 2500, side: 500, label: 'Mid' },
   high: { min: 100, max: 10000, side: 1000, label: 'High' },
+  roller: { min: 1000, max: 100000, side: 10000, label: 'High Roller' },
 };
 export const tierLabel = (t: Tier) => `${LIMITS[t].label} ${fmt(LIMITS[t].min)} to ${fmt(LIMITS[t].max)}`;
 

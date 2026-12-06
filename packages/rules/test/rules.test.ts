@@ -11,6 +11,7 @@ describe('chips', () => {
     expect(chipStack(160060)).toEqual([100000, 10000, 10000, 10000, 10000, 10000, 10000, 50, 10]);
     expect(rackChips(5, 500)).toEqual([5, 10, 25, 50, 100, 500]);
     expect(rackChips(100, 10000)).toEqual([50, 100, 500, 1000, 5000, 10000]);
+    expect(rackChips(1000, 100000)).toEqual([500, 1000, 5000, 10000, 100000]);
   });
 });
 

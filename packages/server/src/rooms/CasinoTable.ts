@@ -2,7 +2,7 @@
 // down bets, chat, voice seats, the hub listing and the round loop. Each game adds its own rules on top.
 import { Room, type AuthContext, type Client } from '@colyseus/core';
 import {
-  GAME_INFO, LIMITS, SEAT_COLORS, initials, rng, toChip,
+  TIERS, GAME_INFO, LIMITS, SEAT_COLORS, initials, rng, toChip,
   type GameId, type Phase, type SeatView, type TableMeta, type TableView, type Tier,
 } from '@paper-moon/rules';
 import { randomUUID } from 'node:crypto';
@@ -99,7 +99,7 @@ export abstract class CasinoTable extends Room {
 
   // ---- lifecycle -------------------------------------------------------------
   onCreate(o: CreateOptions) {
-    this.tier = (['low', 'mid', 'high'] as Tier[]).includes(o?.tier as Tier) ? (o.tier as Tier) : 'low';
+    this.tier = TIERS.includes(o?.tier as Tier) ? (o.tier as Tier) : 'low';
     this.betSeconds = Math.max(8, Math.min(60, Math.round(Number(o?.betSeconds) || this.betSeconds)));
     this.wantBots = Math.max(0, Math.min(this.seatCount - 1, Math.round(Number(o?.bots ?? this.wantBots))));
     this.seats = Array.from({ length: this.seatCount }, () => null);
