@@ -27,15 +27,22 @@ export const LIMITS: Record<Tier, Limits> = {
 };
 export const tierLabel = (t: Tier) => `${LIMITS[t].label} ${fmt(LIMITS[t].min)} to ${fmt(LIMITS[t].max)}`;
 
-/** The casino chip palette: 5 red, 25 green, 100 black, 500 purple, 1K yellow, 5K brown. */
+/** The casino chip palette: 5 red, 10 blue, 25 green, 50 orange, 100 black, 500 purple, 1K yellow, 5K brown,
+ *  10K teal, 100K pink. */
 export const CHIPS = [
   { v: 5, color: '#c8102e', ink: '#c8102e' },
+  { v: 10, color: '#1f5fd1', ink: '#1f5fd1' },
   { v: 25, color: '#178a43', ink: '#178a43' },
+  { v: 50, color: '#ef7d1a', ink: '#b35500' },
   { v: 100, color: '#1b1d22', ink: '#1b1d22' },
   { v: 500, color: '#6a3fc8', ink: '#6a3fc8' },
   { v: 1000, color: '#f2c230', ink: '#7a5a00' },
   { v: 5000, color: '#7b4a26', ink: '#7b4a26' },
+  { v: 10000, color: '#22a8b8', ink: '#0d6e7a' },
+  { v: 100000, color: '#e0559b', ink: '#a8246a' },
 ] as const;
+/** The chips a room's rack offers: from about half the minimum up to the table maximum. */
+export const rackChips = (min: number, max: number) => CHIPS.map(c => c.v as number).filter(v => v * 2.5 >= min && v <= max);
 export const CHIP_VALUES = CHIPS.map(c => c.v);
 
 /** Break an amount into chips, biggest first (what a stack on the felt looks like). */

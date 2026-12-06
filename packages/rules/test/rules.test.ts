@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chipStack, rng, craps, baccarat, blackjack, holdem, type Card } from '../src/index.js';
+import { chipStack, rackChips, rng, craps, baccarat, blackjack, holdem, type Card } from '../src/index.js';
 
 const C = (s: string): Card => { const r = { A: 1, T: 10, J: 11, Q: 12, K: 13 }[s[0]] ?? Number(s[0]); return { r, s: s[1] as Card['s'] }; };
 const cards = (s: string) => s.split(' ').map(C);
@@ -7,7 +7,10 @@ const cards = (s: string) => s.split(' ').map(C);
 describe('chips', () => {
   it('breaks amounts into the casino chips', () => {
     expect(chipStack(6630)).toEqual([5000, 1000, 500, 100, 25, 5]);
-    expect(chipStack(15)).toEqual([5, 5, 5]);
+    expect(chipStack(15)).toEqual([10, 5]);
+    expect(chipStack(160060)).toEqual([100000, 10000, 10000, 10000, 10000, 10000, 10000, 50, 10]);
+    expect(rackChips(5, 500)).toEqual([5, 10, 25, 50, 100, 500]);
+    expect(rackChips(100, 10000)).toEqual([50, 100, 500, 1000, 5000, 10000]);
   });
 });
 

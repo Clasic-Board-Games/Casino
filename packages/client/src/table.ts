@@ -1,7 +1,7 @@
 // The table screen every casino game shares: top bar, timer, felt, chip rack, seat list with everyone's bets,
 // chat, voice, bet placing and taking down (tap a spot to bet; drag a bet to the rack or off the table to take it
 // down; right-click or long-press takes one chip off; Undo and Clear; locked bets shake with a lock).
-import { CHIP_VALUES, GAME_INFO, LIMITS, chipStack, fmt, type GameId, type TableView } from '@paper-moon/rules';
+import { GAME_INFO, LIMITS, chipStack, fmt, type GameId, type TableView, rackChips } from '@paper-moon/rules';
 import type { Room } from 'colyseus.js';
 import { app } from './app.js';
 import { stack, rackChip } from './chips.js';
@@ -121,21 +121,21 @@ function renderTop(v: TableView) {
 function renderRack(v: TableView) {
   const me = mySeat();
   const lim = LIMITS[v.tier];
-  const chips: number[] = CHIP_VALUES.filter(c => c <= lim.max);
+  const chips: number[] = rackChips(lim.min, lim.max);
   if (!chips.includes(chip)) chip = chips.find(c => c >= lim.min) ?? chips[0];
   const betting = v.phase === 'betting';
   const felt$ = me ? Object.values(me.bets).reduce((a, b) => a + b, 0) : 0;
   const ready = felt!.readyButton?.(v) ?? 'Ready';
   $('#rack').innerHTML = v.you == null
     ? `<div class="rackmsg">${v.watching ? 'Watching this table.' : ''}</div>${v.seats.some(s => !s || s.bot) ? '<button class="pri" data-r="sit">Take a seat</button>' : v.game === 'velvet-ace' ? '<button class="pri" data-r="queue">Join the queue</button>' : '<span class="note">Table full</span>'}`
-    : `<div class="chips" role="radiogroup" aria-label="Chip">${chips.map(c => rackChip(c, innerHeight < 500 ? 34 : 46, c === chip)).join('')}</div>
-      <div class="rackbtns">
+    : `<div class="rackbtns">
         <button data-r="undo" ${betting && undo.length ? '' : 'disabled'}>Undo</button>
         <button data-r="clear" ${betting && felt$ ? '' : 'disabled'}>Clear bets</button>
         <button data-r="rebet" ${betting && !felt$ ? '' : 'disabled'}>Same bet</button>
         <button data-r="double" ${betting && !felt$ ? '' : 'disabled'}>Same ×2</button>
-        ${betting && ready ? `<button class="pri" data-r="ready">${esc(ready)}</button>` : ''}
-      </div><div class="acts" id="acts">${felt!.actions?.(v) ?? ''}</div>`;
+      </div>
+      <div class="chips" role="radiogroup" aria-label="Chip">${chips.map(c => rackChip(c, innerHeight < 500 ? 42 : 60, c === chip)).join('')}</div>
+      <div class="rackright">${betting && ready ? `<button class="pri" data-r="ready">${esc(ready)}</button>` : ''}<div class="acts" id="acts">${felt!.actions?.(v) ?? ''}</div></div>`;
 }
 
 function initRack() {

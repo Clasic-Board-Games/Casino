@@ -1,6 +1,6 @@
 // The Paper Moon Casino floor: chip bank, Low/Mid/High rooms, friends' tables, game cards with Quick Seat,
 // live tables, chip boards and floor chat.
-import { GAMES, GAME_INFO, LIMITS, TIERS, fmt, type GameId, type TableMeta, type Tier } from '@paper-moon/rules';
+import { CHIP_VALUES, GAMES, GAME_INFO, LIMITS, TIERS, fmt, type GameId, type TableMeta, type Tier } from '@paper-moon/rules';
 import type { Room } from 'colyseus.js';
 import { app } from './app.js';
 import { chipFace } from './chips.js';
@@ -196,7 +196,7 @@ function howToEarn() {
     ['Win any ranked launcher game', '+250'], ['Win a game vs bots', '+50'], ['Rescue grant at zero, once a day', '+1,000']];
   modal(`<h2>How to earn chips</h2>${rows.map(([k, v]) => `<div class="kv"><span>${k}</span><b class="gold">${v}</b></div>`).join('')}
     <p class="note">Chips are for fun. They are never sold, bought or cashed out, and one bank works at every table.</p>
-    <div class="chiprow">${[5, 25, 100, 500, 1000, 5000].map(v => chipFace(v, 44, { layers: 2 })).join('')}</div>`);
+    <div class="chiprow">${CHIP_VALUES.map(v => chipFace(v, 40, { layers: 2 })).join('')}</div>`);
 }
 
 /** Create table: room size plus each game's own options. */
