@@ -78,6 +78,8 @@ async function boot() {
   else if (r) await resumeTable(r);
   route();
   addEventListener('beforeunload', () => { void leaveTable; });
+  // Stand-in cameras for layout work (development builds only, ?camdemo).
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has('camdemo')) void import('./dev-cams.js');
   if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }).catch(() => {});
 }
 

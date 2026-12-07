@@ -15,7 +15,14 @@ The casino floor has the chip bank (10,000 to start, free daily top-up to 5,000,
 once a day at zero, bonus chips for launcher wins), Low/Mid/High rooms, Quick Seat on every game, friends' tables at
 the top, live tables, family and site chip boards and floor chat. Every table shows other players' bets as
 seat-coloured chips with initials, lets you take bets down (drag to the rack or off the table; right-click or
-long-press for one chip; Undo and Clear) and has voice chat for seated players.
+long-press for one chip; Undo and Clear) and has voice and video for seated players.
+
+Cameras use the Low Tide card look (camera or initial, name bar with the mic state, seat-colour border that turns
+green while talking). On Velvet Ace and Showdown each camera sits at its seat on the felt; Velvet Nine has a row of
+cameras along the rail; Domeroll and Rollhouse show them in the side-panel seat cards (a strip over the felt on
+phones). Tap a camera to see it big and mute that player or hide their camera. Mic and Camera on/off buttons sit
+in the top bar; the camera starts on when the launcher's "join with camera" setting is on. In `npm run dev`, add
+`?camdemo` to the URL for stand-in cameras (drawn faces, never bundled in production builds).
 
 ## Layout
 

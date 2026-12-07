@@ -62,7 +62,8 @@
     <div class="grow"></div>
     <div class="timer" id="timer" hidden aria-label="Time left"><b></b></div>
     <div class="hbank" title="Chips you can bet"><span class="dot"></span><b id="tbank">—</b></div>
-    <button class="icon" id="micBtn" hidden title="Microphone" aria-label="Microphone" aria-pressed="false">🎙</button>
+    <button class="avtog" id="micBtn" hidden title="Turn your mic on or off" aria-pressed="false"><svg class="i on" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><svg class="i off" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"/></svg><span>Mic on</span></button>
+    <button class="avtog" id="camBtn" hidden title="Turn your camera on or off" aria-pressed="false"><svg class="i on" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg><svg class="i off" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3M3 3l18 18"/></svg><span>Camera on</span></button>
     <button class="icon" id="avBtn" title="Audio and video settings" aria-label="Audio and video settings">🎧</button>
     <button class="icon" id="chatBtn" title="Chat and seats" aria-label="Chat and seats">💬</button>
     <button class="icon" id="rulesBtn" title="Rules" aria-label="Rules">?</button>
@@ -71,7 +72,7 @@
   </header>
   <div class="tmsgbar"><b id="tmsg"></b><span id="tsub2"></span></div>
   <div class="tbody">
-    <div class="feltwrap"><div id="felt" class="felt"></div><div id="resultPop" class="resultpop" hidden></div></div>
+    <div class="feltwrap"><div id="felt" class="felt"></div><div id="resultPop" class="resultpop" hidden></div><div id="camStrip" class="camstrip"></div></div>
     <aside class="tside">
       <div class="th"><h3>At the table</h3><button class="icon" id="talkClose" aria-label="Close">✕</button></div>
       <div id="seatList" class="seatlist"></div>

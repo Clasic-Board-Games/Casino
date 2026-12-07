@@ -13,6 +13,8 @@ import { saveSetting, settings } from './launcher.js';
 import { authed, forget, remember } from './net.js';
 import { $, $$, esc, modal, onLongPress, signed, toast } from './ui.js';
 import { voice } from './voice.js';
+import { FELT_GAMES, dev as devCams, setBetNames, camSlot, clearCams, fillCams, placeFeltCams } from './cams.js';
+import { RoomEvent } from 'livekit-client';
 
 let room: Room | null = null;
 export let V: TableView | null = null;
@@ -63,7 +65,7 @@ function attach(r: Room) {
   r.onMessage('pong', () => {});
   r.onLeave(code => {
     if (room !== r) return;
-    room = null; V = null; forget(); bridge.setTable(null); void voice.leave();
+    room = null; V = null; forget(); bridge.setTable(null); clearCams(); void voice.leave();
     if (code > 1000 && code !== 4000) toast('Lost the table connection.', { error: true });
     location.hash = 'floor';
   });
@@ -72,7 +74,7 @@ function attach(r: Room) {
 export async function leaveTable() {
   if (!room) return;
   const r = room; room = null; V = null;
-  forget(); bridge.setTable(null);
+  forget(); bridge.setTable(null); clearCams();
   await voice.leave();
   await r.leave(true).catch(() => {});
 }
@@ -93,8 +95,17 @@ function onView(v: TableView) {
   if (v.you != null && v.phase === 'result' && v.results) showResults(v);
 }
 
+/** Every felt redraw (views, hints, phone tabs, resizes) puts the seat cameras straight back. */
+function withCams(f: Felt) {
+  if ((f as any).__cams) return f;
+  const draw = f.render.bind(f);
+  f.render = (v, el) => { draw(v, el); if (FELT_GAMES.has(v.game)) placeFeltCams(el, v); };
+  (f as any).__cams = true;
+  return f;
+}
+
 function setupGame(game: GameId) {
-  felt = felts[game];
+  felt = withCams(felts[game]);
   const g = GAME_INFO[game];
   $('#tlogo').innerHTML = `<img src="./art/${game}.jpg" alt="">`;
   $('#tname').textContent = g.name;
@@ -253,19 +264,34 @@ export function spotChips(spot: string, size = 34, max = 4) {
   return html ? `<span class="stacks">${html}</span>` : '';
 }
 
-// ---- seat list ---------------------------------------------------------------------------
+// ---- seat list -----------------------------------------------------------------------------
+// Card tables show each camera at its seat on the felt (cams.ts), so their seat cards stay compact. Dice tables
+// put the camera on top of the seat card, and on phones also in a strip of small cameras over the felt.
 function renderSeats(v: TableView) {
   const label = felt!.betLabel ?? ((k: string) => k);
-  $('#seatList').innerHTML = v.seats.map((s, i) => {
-    if (!s) return `<div class="seatcard empty"><span class="sn">Seat ${i + 1}</span><span class="note">Open</span></div>`;
+  setBetNames(label);
+  const open = v.seats.filter(s => !s).length;
+  const onFelt = FELT_GAMES.has(v.game);
+  document.body.classList.toggle('feltcams', onFelt);
+  const list = $('#seatList');
+  list.innerHTML = v.seats.map((s, i) => {
+    if (!s) return '';
     const bets = Object.entries(s.bets).filter(([, a]) => a > 0);
-    const talk = !s.bot && voice.room ? voice.isTalking(s.id!, i === v.you) : false;
-    return `<div class="seatcard${i === v.you ? ' me' : ''}${talk ? ' talk' : ''}${s.connected ? '' : ' away'}" style="--seat:${s.color}">
-      <div class="sh">${s.bot ? `<span class="botav" style="background:${s.color}">${esc(s.initials)}</span>` : bridge.avatarImg(s.id!, s.name, 26)}<b>${esc(s.name)}${s.bot ? ' <i>bot</i>' : ''}</b>
-      <span class="grow"></span>${s.lastNet != null && v.phase === 'result' ? `<span class="${s.lastNet >= 0 ? 'win' : 'loss'}">${signed(s.lastNet)}</span>` : ''}</div>
-      <div class="sb">${bets.length ? bets.map(([k, a]) => `<span>${esc(label(k))} <b>${fmt(a)}</b></span>`).join('') : '<span class="note">No bets</span>'}</div>
-      ${i === v.you ? `<div class="note">Bank ${fmt(s.bank)}</div>` : ''}</div>`;
-  }).join('') + bridge.invitedHtml(v.roomId, v.seats.filter(Boolean).map(s => s!.id ?? ''), 'seatcard invited') + `<div class="seatfoot">${bridge.inviteButtonHtml('Invite friends', 'soft')}</div>`;
+    const me = i === v.you;
+    const head = onFelt
+      ? `<div class="sh">${s.bot ? `<span class="botav" style="background:${s.color}">${esc(s.initials)}</span>` : bridge.avatarImg(s.id!, s.name, 26)}<b>${esc(me ? 'You' : s.name)}${s.bot ? ' <i>bot</i>' : ''}</b></div>`
+      : camSlot('rail', i);
+    return `<div class="seatcard cseat${onFelt ? ' compact' : ''}${me ? ' me' : ''}${s.connected ? '' : ' away'}" style="--seat:${s.color}">
+      ${head}
+      <div class="sb">${bets.length ? bets.map(([k, a]) => `<span>${esc(label(k))} <b>${fmt(a)}</b></span>`).join('') : '<span class="note">No bets</span>'}
+      ${s.lastNet != null && v.phase === 'result' ? `<span class="${s.lastNet >= 0 ? 'win' : 'loss'}">${signed(s.lastNet)}</span>` : ''}</div>
+      ${me ? `<div class="note bk">Bank ${fmt(s.bank)}</div>` : ''}</div>`;
+  }).join('') + (open ? `<div class="openseats">${open} open seat${open === 1 ? '' : 's'}</div>` : '') + bridge.invitedHtml(v.roomId, v.seats.filter(Boolean).map(s => s!.id ?? ''), 'seatcard invited') + `<div class="seatfoot">${bridge.inviteButtonHtml('Invite friends', 'soft')}</div>`;
+  fillCams(list, v);
+  const strip = $('#camStrip');
+  strip.innerHTML = onFelt ? '' : v.seats.map((s, i) => s ? camSlot('strip', i) : '').join('');
+  fillCams(strip, v);
+  if (onFelt) placeFeltCams($('#felt'), v);
 }
 
 function showResults(v: TableView) {
@@ -303,15 +329,31 @@ async function syncVoice(v: TableView) {
   if (v.you == null) { if (voice.key.startsWith('table:')) await voice.leave(); renderMedia(); return; }
   if (voice.key !== key && voiceTried !== key) {
     voiceTried = key;
-    try { await voice.join(key, { mic: !av.get().joinMuted, cam: false }); } catch { /* voice is optional */ }
+    try { await voice.join(key, { mic: !av.get().joinMuted, cam: true }); } catch { /* voice is optional */ }
   }
   renderMedia();
 }
+/** Re-draw the cards when a remote player's mic or camera turns on or off (voice.ts reports cameras only). */
+const watched = new WeakSet<object>();
+function watchRoom() {
+  const r = voice.room;
+  if (!r || watched.has(r)) return;
+  watched.add(r);
+  const redraw = () => { if (V) renderSeats(V); };
+  r.on(RoomEvent.TrackMuted, redraw).on(RoomEvent.TrackUnmuted, redraw).on(RoomEvent.TrackPublished, redraw).on(RoomEvent.TrackUnpublished, redraw);
+}
 function renderMedia() {
+  watchRoom();
   const live = !!voice.room && V?.you != null;
-  const mic = $('#micBtn');
-  mic.hidden = !live;
-  mic.classList.toggle('on', voice.micOn); mic.setAttribute('aria-pressed', String(voice.micOn));
+  const q = new URLSearchParams(location.search);
+  const micOn = devCams.on ? !q.has('micoff') : voice.micOn, camOn = devCams.on ? !q.has('camoff') : voice.camOn;
+  for (const [id, on, what] of [['#micBtn', micOn, 'Mic'], ['#camBtn', camOn, 'Camera']] as const) {
+    const b = $(id);
+    b.hidden = !live && !devCams.on;
+    b.classList.toggle('on', on); b.classList.toggle('off', !on);
+    b.setAttribute('aria-pressed', String(on));
+    b.querySelector('span')!.textContent = `${what} ${on ? 'on' : 'off'}`;
+  }
 }
 
 export function initTable() {
@@ -323,6 +365,7 @@ export function initTable() {
   $('#chatBtn').addEventListener('click', () => { document.body.classList.toggle('talk'); $('#chatBtn').classList.remove('ping'); });
   $('#talkClose').addEventListener('click', () => document.body.classList.remove('talk'));
   $('#micBtn').addEventListener('click', () => void voice.setMic(!voice.micOn).then(renderMedia));
+  $('#camBtn').addEventListener('click', () => void voice.setCamera(!voice.camOn).then(renderMedia));
   $('#avBtn').addEventListener('click', () => av.open());
   $('#tsay').addEventListener('submit', e => {
     e.preventDefault(); const i = $<HTMLInputElement>('#tmsgIn'); const t = i.value.trim();
@@ -331,7 +374,7 @@ export function initTable() {
   $('#temo').addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (b) send('chat', { text: b.textContent }); });
   voice.onChange(() => { renderMedia(); if (V) renderSeats(V); });
   document.addEventListener('rerack', () => { if (V) renderRack(V); });
-  addEventListener('resize', () => { if (V && felt) felt.render(V, $('#felt')); });
+  addEventListener('resize', () => { if (V && felt) { felt.render(V, $('#felt')); renderSeats(V); } });
   void onLongPress; void app;
 }
 
