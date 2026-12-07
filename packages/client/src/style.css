@@ -110,7 +110,7 @@ body.locked .fgrid { display: none; } body.locked .lockedmsg { display: block; }
 .timer b { width: 32px; height: 32px; border-radius: 50%; background: var(--mid); display: grid; place-items: center; font-size: 14px; }
 .timer.low { background: conic-gradient(var(--coral) calc(var(--p) * 360deg), rgba(255, 255, 255, .1) 0); animation: pulse .5s infinite alternate; }
 @keyframes pulse { to { transform: scale(1.08); } }
-#micBtn.on { background: var(--win); color: #062; }
+
 #chatBtn.ping::after { content: ''; position: absolute; width: 9px; height: 9px; background: var(--coral); border-radius: 50%; transform: translate(12px, -12px); }
 .tmsgbar { display: flex; gap: 10px; align-items: baseline; justify-content: center; padding: 4px 10px; font-size: 14px; min-height: 26px; }
 .tmsgbar b { color: var(--gold); font-family: var(--head); font-size: 16px; } .tmsgbar span { color: var(--dim); font-size: 13px; }
@@ -542,7 +542,7 @@ body.lay-phone.portrait:not(.rotok)[data-view='table']:is([data-game='rollhouse'
 .cam .cbar { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: space-between; padding: 0 9px; z-index: 1; gap: 4px; }
 .cam .cbar b { font: 600 12px Inter, sans-serif; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cam .mic { font: 700 10px Inter, sans-serif; white-space: nowrap; } .cam .mic.on { color: #7be0a2; } .cam .mic.off { color: #ff5a36; }
-#camBtn.on { background: var(--win); color: #062; }
+
 .camstrip { display: none; }
 /* on the felt beside each blackjack seat (the alternative layout, ?feltcams) */
 .fcam { width: 96px; flex: none; z-index: 5; } .bjseat:has(.fcam) .plate { display: none; }
@@ -569,3 +569,43 @@ body.lay-phone.portrait:not(.rotok)[data-view='table']:is([data-game='rollhouse'
   body.portrait .cam.mini { width: 76px; }
 }
 @media (max-height: 500px) { body:not(.portrait) .feltwrap:has(.camstrip .cam) .felt { left: 80px; } }
+
+/* mic and camera on/off toggles (labelled; red with a slash when off) */
+.avtog { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border-radius: 10px; font: 600 13px Inter, sans-serif; white-space: nowrap; }
+.avtog .i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.avtog.on { background: #1f7a45; color: #eafff1; border-color: #2e9b5b; } .avtog.on .off { display: none; }
+.avtog.off { background: #5a1a1a; color: #ffd6cc; border-color: #ff5a36; } .avtog.off .on { display: none; }
+.avtog[hidden] { display: none !important; }
+@media (max-width: 700px), (max-height: 500px) { .avtog { height: 32px; padding: 0 8px; } .avtog span { display: none; } }
+/* cameras at the felt seats (card tables) */
+.heseat:has(.fcam) .plate { display: none; }
+.stage.he.short .heseat .fcam { grid-column: 1 / 3; justify-self: center; }
+.fcam { width: 104px; }
+.bacams { display: flex; justify-content: center; gap: 12px; flex: none; }
+.bacams .fcam { width: 112px; }
+.bacams .fcam.empty { box-shadow: none; border: 1px dashed rgba(231, 197, 107, .35); background: rgba(0, 0, 0, .15); }
+.bacams .fcam.empty::after { box-shadow: none; } .bacams .fcam.empty .camoff { inset: 0; } .bacams .fcam.empty i { display: block !important; color: rgba(231, 197, 107, .6); font-size: 11px; }
+body.feltcams .seatcard.cseat { border: 1px solid var(--line); border-left: 4px solid var(--seat); border-radius: 10px; padding: 6px 8px; background: rgba(255, 255, 255, .03); }
+body.feltcams .seatlist { grid-template-columns: 1fr; }
+body.feltcams .seatcard.cseat .sh { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+@media (max-height: 500px) {
+  .bacams { gap: 6px; } .bacams .fcam { width: 64px; }
+  .bacams .fcam .cbar { height: 13px; } .bacams .fcam .cbar b { font-size: 8.5px; } .bacams .fcam .cav { width: 20px; height: 20px; font-size: 9px; }
+}
+@media (max-height: 500px) {
+  .bjseat .fcam, .heseat .fcam { width: 150px; }
+  .bjseat .fcam .cbar, .heseat .fcam .cbar { height: 26px; } .bjseat .fcam .cbar b, .heseat .fcam .cbar b { font-size: 16px; }
+  .bjseat .fcam .mic, .heseat .fcam .mic { width: 11px; height: 11px; }
+  .bjseat .fcam .cav, .heseat .fcam .cav { width: 44px; height: 44px; font-size: 18px; }
+}
+@media (max-height: 500px) {
+  .bjseat .fcam, .heseat .fcam { width: 124px; margin-top: -8px; }
+  .bjseat .fcam .cbar, .heseat .fcam .cbar { height: 22px; } .bjseat .fcam .cbar b, .heseat .fcam .cbar b { font-size: 14px; }
+}
+/* upright phones: room for the mic and camera toggles (the message bar already counts down; A/V settings stay in the launcher's gear) */
+@media (max-width: 430px) {
+  .thead { gap: 3px; }
+  .thead button.icon, .avtog { width: 30px; height: 30px; padding: 0; justify-content: center; }
+  #timer, #avBtn { display: none !important; }
+  .thead .soft { padding: 5px 7px; font-size: 11.5px; }
+}
