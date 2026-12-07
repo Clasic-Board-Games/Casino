@@ -521,88 +521,89 @@ body.lay-phone.portrait:not(.rotok)[data-view='table']:is([data-game='rollhouse'
 .pickcraps button b { font-size: 18px; } .pickcraps button span { font-size: 13px; font-weight: 400; opacity: .85; line-height: 1.35; }
 @media (max-width: 480px) { .pickcraps { grid-template-columns: 1fr; } }
 
-/* ---- camera seat cards (Low Tide look) ---------------------------------------------------- */
+/* ---- camera cards (Low Tide look; cams.ts) ------------------------------------------------- */
 .tside { width: 330px; }
 .seatlist { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 64%; align-content: start; }
 .seatcard.cseat { padding: 0; border: 0; background: none; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.seatcard.cseat.me { background: none; }
 .seatcard.cseat .sb { margin: 0 2px; font-size: 11.5px; gap: 1px 8px; line-height: 1.35; }
 .seatcard.cseat .bk { margin: 0 2px; font-size: 11.5px; color: var(--gold); }
-.openseats, .seatfoot { grid-column: 1 / -1; }
+.openseats, .seatfoot, .seatlist .invited { grid-column: 1 / -1; }
 .openseats { font-size: 12px; color: var(--dim); border: 1px dashed var(--line); border-radius: 10px; padding: 5px 8px; text-align: center; }
-.cam { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; background: #1b1d22; overflow: hidden; box-shadow: inset 0 0 0 3px var(--seat); }
-.cam .feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
-.cam .feed.mirror { transform: scaleX(-1); }
+/* card tables: cameras are on the felt, so the side panel keeps one compact card per player */
+body.feltcams .seatlist { grid-template-columns: 1fr; }
+.seatcard.cseat.compact { border: 1px solid var(--line); border-left: 4px solid var(--seat); border-radius: 10px; padding: 6px 8px; background: rgba(255, 255, 255, .03); }
+.seatcard.cseat.compact.me { background: rgba(255, 201, 74, .08); }
+.seatcard.cseat.compact .sh { display: flex; gap: 6px; align-items: center; font-size: 13px; } .seatcard.cseat.compact .sh i { color: var(--dim); font-weight: 400; font-size: 11px; }
+
+.cam { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 0; border-radius: 14px; background: #1b1d22; overflow: hidden; cursor: pointer; text-align: left; font: inherit; }
+.cam .media { position: absolute; inset: 0; }
+.cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+video.mirror { transform: scaleX(-1); }
 .cam::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--seat); pointer-events: none; z-index: 2; }
-.cam.talk::after { box-shadow: inset 0 0 0 6px #2e9b5b, 0 0 14px rgba(46, 155, 91, .6); }
-.cam.talk { box-shadow: 0 0 14px rgba(46, 155, 91, .55); }
-.cam .camoff { position: absolute; inset: 0 0 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-.cam .cav { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font: 700 18px Inter, sans-serif; color: #111; }
-.cam .camoff i { font: 500 11px Inter, sans-serif; color: #8a8d94; font-style: normal; }
+.cam.talk { box-shadow: 0 0 14px rgba(46, 155, 91, .55); } .cam.talk::after { box-shadow: inset 0 0 0 6px #2e9b5b; }
+.cam:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.camoff { position: absolute; inset: 0 0 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.cav { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font: 700 18px Inter, sans-serif; color: #111; }
+.camoff i { font: 500 11px Inter, sans-serif; color: #9a9da4; font-style: normal; }
 .cam .cbar { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: space-between; padding: 0 9px; z-index: 1; gap: 4px; }
 .cam .cbar b { font: 600 12px Inter, sans-serif; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cam .mic { font: 700 10px Inter, sans-serif; white-space: nowrap; } .cam .mic.on { color: #7be0a2; } .cam .mic.off { color: #ff5a36; }
+.cam .mic { font: 700 10px Inter, sans-serif; white-space: nowrap; } .mic.on { color: #7be0a2; } .mic.off { color: #ff5a36; } .mic.muted { color: #ffb74d; }
+/* small cards (phone strip, felt seats): a dot for the mic */
+.cam.mini, .cam.fcam { border-radius: 10px; }
+.cam.mini::after, .cam.fcam::after { box-shadow: inset 0 0 0 2px var(--seat); }
+.cam.mini.talk::after, .cam.fcam.talk::after { box-shadow: inset 0 0 0 4px #2e9b5b; }
+.cam.mini .cbar, .cam.fcam .cbar { height: 17px; padding: 0 6px; } .cam.mini .cbar b, .cam.fcam .cbar b { font-size: 10.5px; }
+.cam.mini .mic, .cam.fcam .mic { font-size: 0; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.cam.mini .mic.on, .cam.fcam .mic.on { background: #7be0a2; } .cam.mini .mic.off, .cam.fcam .mic.off { background: #ff5a36; } .cam.mini .mic.muted, .cam.fcam .mic.muted { background: #ffb74d; }
+.cam.mini .camoff, .cam.fcam .camoff { inset: 0 0 17px; gap: 0; } .cam.mini .camoff i, .cam.fcam .camoff i { display: none; }
+.cam.mini .cav, .cam.fcam .cav { width: 30px; height: 30px; font-size: 13px; }
+/* at the seats on the felt: the camera takes the name plate's place */
+.cam.fcam { width: 104px; flex: none; z-index: 5; }
+.bjseat:has(.fcam) .plate, .heseat:has(.fcam) .plate { display: none; }
+.stage.he.short .heseat .fcam { grid-column: 1 / 3; justify-self: center; }
+.bacams { display: flex; justify-content: center; gap: 12px; flex: none; }
+.bacams .fcam { width: 112px; }
+.cam.camempty { cursor: default; background: rgba(0, 0, 0, .15); border: 1px dashed rgba(231, 197, 107, .35); } .cam.camempty::after { box-shadow: none; }
+.cam.camempty .camoff { inset: 0; } .cam.camempty .camoff i { display: block; color: rgba(231, 197, 107, .7); font-size: 11px; }
+/* tap a camera: the big view */
+.bigcam { display: flex; flex-direction: column; gap: 10px; min-width: min(560px, 80vw); padding-top: 34px; }
+.bigmedia { position: relative; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; background: #1b1d22; box-shadow: inset 0 0 0 4px var(--seat); }
+.bigmedia video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bigmedia .camoff { inset: 0; } .bigmedia .cav { width: 90px; height: 90px; font-size: 34px; }
+.bighead { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; } .bighead b { font-size: 18px; }
+.bigcam .row { display: flex; gap: 8px; flex-wrap: wrap; }
 
-.camstrip { display: none; }
-/* on the felt beside each blackjack seat (the alternative layout, ?feltcams) */
-.fcam { width: 96px; flex: none; z-index: 5; } .bjseat:has(.fcam) .plate { display: none; }
-.fcam .cbar { height: 18px; padding: 0 6px; } .fcam .cbar b { font-size: 11px; } .fcam .mic { font-size: 0; width: 8px; height: 8px; border-radius: 50%; } .fcam .mic.on { background: #7be0a2; } .fcam .mic.off { background: #ff5a36; } .fcam .camoff i { display: none; } .fcam .camoff { inset: 0 0 18px; }
-.fcam .cav { width: 30px; height: 30px; font-size: 13px; }
-@media (max-width: 1000px) {
-  .camstrip { display: flex; position: absolute; z-index: 6; gap: 6px; pointer-events: auto; }
-  .cam.mini { width: 74px; flex: none; border-radius: 10px; }
-  .cam.mini::after { box-shadow: inset 0 0 0 2px var(--seat); }
-  .cam.mini.talk::after { box-shadow: inset 0 0 0 4px #2e9b5b; }
-  .cam.mini .cbar { height: 15px; padding: 0 5px; } .cam.mini .cbar b { font-size: 9.5px; } .cam.mini .mic { font-size: 0; width: 7px; height: 7px; border-radius: 50%; }
-  .cam.mini .mic.on { background: #7be0a2; } .cam.mini .mic.off { background: #ff5a36; }
-  .cam.mini .camoff { inset: 0 0 15px; gap: 0; } .cam.mini .camoff i { display: none; } .cam.mini .cav { width: 28px; height: 28px; font-size: 12px; }
-  body.portrait .camstrip { left: 6px; right: 6px; top: 4px; justify-content: center; }
-  .seatlist { max-height: 70%; }
-}
-@media (max-height: 500px) {
-  .camstrip { flex-direction: column; left: 6px; top: 6px; bottom: 6px; justify-content: center; }
-  .cam.mini { width: 70px; }
-}
-@media (max-width: 1000px) {
-  body.portrait .camstrip { top: 2px; }
-  body.portrait .feltwrap:has(.camstrip .cam) .felt { top: 62px; }
-  body.portrait .cam.mini { width: 76px; }
-}
-@media (max-height: 500px) { body:not(.portrait) .feltwrap:has(.camstrip .cam) .felt { left: 80px; } }
-
-/* mic and camera on/off toggles (labelled; red with a slash when off) */
+/* mic and camera on/off buttons in the top bar: green with the label when on, red with a slash when off */
 .avtog { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border-radius: 10px; font: 600 13px Inter, sans-serif; white-space: nowrap; }
 .avtog .i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .avtog.on { background: #1f7a45; color: #eafff1; border-color: #2e9b5b; } .avtog.on .off { display: none; }
 .avtog.off { background: #5a1a1a; color: #ffd6cc; border-color: #ff5a36; } .avtog.off .on { display: none; }
+.avtog:not(.on):not(.off) .off { display: none; }
 .avtog[hidden] { display: none !important; }
+
+.camstrip { display: none; }
+@media (max-width: 1000px) {
+  .camstrip { display: flex; position: absolute; z-index: 6; gap: 6px; }
+  .camstrip .cam.mini { width: 74px; flex: none; }
+  body.portrait .camstrip { left: 6px; right: 6px; top: 2px; justify-content: center; }
+  body.portrait .feltwrap:has(.camstrip .cam) .felt { top: 62px; }
+  body.portrait .camstrip .cam.mini { width: 76px; }
+  .seatlist { max-height: 70%; }
+}
 @media (max-width: 700px), (max-height: 500px) { .avtog { height: 32px; padding: 0 8px; } .avtog span { display: none; } }
-/* cameras at the felt seats (card tables) */
-.heseat:has(.fcam) .plate { display: none; }
-.stage.he.short .heseat .fcam { grid-column: 1 / 3; justify-self: center; }
-.fcam { width: 104px; }
-.bacams { display: flex; justify-content: center; gap: 12px; flex: none; }
-.bacams .fcam { width: 112px; }
-.bacams .fcam.empty { box-shadow: none; border: 1px dashed rgba(231, 197, 107, .35); background: rgba(0, 0, 0, .15); }
-.bacams .fcam.empty::after { box-shadow: none; } .bacams .fcam.empty .camoff { inset: 0; } .bacams .fcam.empty i { display: block !important; color: rgba(231, 197, 107, .6); font-size: 11px; }
-body.feltcams .seatcard.cseat { border: 1px solid var(--line); border-left: 4px solid var(--seat); border-radius: 10px; padding: 6px 8px; background: rgba(255, 255, 255, .03); }
-body.feltcams .seatlist { grid-template-columns: 1fr; }
-body.feltcams .seatcard.cseat .sh { display: flex; gap: 6px; align-items: center; font-size: 13px; }
 @media (max-height: 500px) {
+  .camstrip { flex-direction: column; left: 6px; top: 6px; bottom: 6px; justify-content: center; }
+  .camstrip .cam.mini { width: 70px; }
+  body:not(.portrait) .feltwrap:has(.camstrip .cam) .felt { left: 80px; }
+  .bjseat .fcam, .heseat .fcam { width: 124px; margin-top: -8px; }
+  .bjseat .fcam .cbar, .heseat .fcam .cbar { height: 22px; } .bjseat .fcam .cbar b, .heseat .fcam .cbar b { font-size: 14px; }
+  .bjseat .fcam .mic, .heseat .fcam .mic { width: 11px; height: 11px; }
+  .bjseat .fcam .cav, .heseat .fcam .cav { width: 44px; height: 44px; font-size: 18px; }
   .bacams { gap: 6px; } .bacams .fcam { width: 64px; }
   .bacams .fcam .cbar { height: 13px; } .bacams .fcam .cbar b { font-size: 8.5px; } .bacams .fcam .cav { width: 20px; height: 20px; font-size: 9px; }
 }
-@media (max-height: 500px) {
-  .bjseat .fcam, .heseat .fcam { width: 150px; }
-  .bjseat .fcam .cbar, .heseat .fcam .cbar { height: 26px; } .bjseat .fcam .cbar b, .heseat .fcam .cbar b { font-size: 16px; }
-  .bjseat .fcam .mic, .heseat .fcam .mic { width: 11px; height: 11px; }
-  .bjseat .fcam .cav, .heseat .fcam .cav { width: 44px; height: 44px; font-size: 18px; }
-}
-@media (max-height: 500px) {
-  .bjseat .fcam, .heseat .fcam { width: 124px; margin-top: -8px; }
-  .bjseat .fcam .cbar, .heseat .fcam .cbar { height: 22px; } .bjseat .fcam .cbar b, .heseat .fcam .cbar b { font-size: 14px; }
-}
-/* upright phones: room for the mic and camera toggles (the message bar already counts down; A/V settings stay in the launcher's gear) */
+/* upright phones: room for the mic and camera buttons (the message bar already counts down; audio and video
+   settings stay in the launcher's gear) */
 @media (max-width: 430px) {
   .thead { gap: 3px; }
   .thead button.icon, .avtog { width: 30px; height: 30px; padding: 0; justify-content: center; }
