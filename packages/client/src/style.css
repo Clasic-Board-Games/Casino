@@ -520,3 +520,52 @@ body.lay-phone.portrait:not(.rotok)[data-view='table']:is([data-game='rollhouse'
 .pickcraps button { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left; padding: 14px; min-height: 96px; }
 .pickcraps button b { font-size: 18px; } .pickcraps button span { font-size: 13px; font-weight: 400; opacity: .85; line-height: 1.35; }
 @media (max-width: 480px) { .pickcraps { grid-template-columns: 1fr; } }
+
+/* ---- camera seat cards (Low Tide look) ---------------------------------------------------- */
+.tside { width: 330px; }
+.seatlist { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 64%; align-content: start; }
+.seatcard.cseat { padding: 0; border: 0; background: none; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.seatcard.cseat.me { background: none; }
+.seatcard.cseat .sb { margin: 0 2px; font-size: 11.5px; gap: 1px 8px; line-height: 1.35; }
+.seatcard.cseat .bk { margin: 0 2px; font-size: 11.5px; color: var(--gold); }
+.openseats, .seatfoot { grid-column: 1 / -1; }
+.openseats { font-size: 12px; color: var(--dim); border: 1px dashed var(--line); border-radius: 10px; padding: 5px 8px; text-align: center; }
+.cam { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; background: #1b1d22; overflow: hidden; box-shadow: inset 0 0 0 3px var(--seat); }
+.cam .feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+.cam .feed.mirror { transform: scaleX(-1); }
+.cam::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--seat); pointer-events: none; z-index: 2; }
+.cam.talk::after { box-shadow: inset 0 0 0 6px #2e9b5b, 0 0 14px rgba(46, 155, 91, .6); }
+.cam.talk { box-shadow: 0 0 14px rgba(46, 155, 91, .55); }
+.cam .camoff { position: absolute; inset: 0 0 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.cam .cav { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font: 700 18px Inter, sans-serif; color: #111; }
+.cam .camoff i { font: 500 11px Inter, sans-serif; color: #8a8d94; font-style: normal; }
+.cam .cbar { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: space-between; padding: 0 9px; z-index: 1; gap: 4px; }
+.cam .cbar b { font: 600 12px Inter, sans-serif; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cam .mic { font: 700 10px Inter, sans-serif; white-space: nowrap; } .cam .mic.on { color: #7be0a2; } .cam .mic.off { color: #ff5a36; }
+#camBtn.on { background: var(--win); color: #062; }
+.camstrip { display: none; }
+/* on the felt beside each blackjack seat (the alternative layout, ?feltcams) */
+.fcam { width: 96px; flex: none; z-index: 5; } .bjseat:has(.fcam) .plate { display: none; }
+.fcam .cbar { height: 18px; padding: 0 6px; } .fcam .cbar b { font-size: 11px; } .fcam .mic { font-size: 0; width: 8px; height: 8px; border-radius: 50%; } .fcam .mic.on { background: #7be0a2; } .fcam .mic.off { background: #ff5a36; } .fcam .camoff i { display: none; } .fcam .camoff { inset: 0 0 18px; }
+.fcam .cav { width: 30px; height: 30px; font-size: 13px; }
+@media (max-width: 1000px) {
+  .camstrip { display: flex; position: absolute; z-index: 6; gap: 6px; pointer-events: auto; }
+  .cam.mini { width: 74px; flex: none; border-radius: 10px; }
+  .cam.mini::after { box-shadow: inset 0 0 0 2px var(--seat); }
+  .cam.mini.talk::after { box-shadow: inset 0 0 0 4px #2e9b5b; }
+  .cam.mini .cbar { height: 15px; padding: 0 5px; } .cam.mini .cbar b { font-size: 9.5px; } .cam.mini .mic { font-size: 0; width: 7px; height: 7px; border-radius: 50%; }
+  .cam.mini .mic.on { background: #7be0a2; } .cam.mini .mic.off { background: #ff5a36; }
+  .cam.mini .camoff { inset: 0 0 15px; gap: 0; } .cam.mini .camoff i { display: none; } .cam.mini .cav { width: 28px; height: 28px; font-size: 12px; }
+  body.portrait .camstrip { left: 6px; right: 6px; top: 4px; justify-content: center; }
+  .seatlist { max-height: 70%; }
+}
+@media (max-height: 500px) {
+  .camstrip { flex-direction: column; left: 6px; top: 6px; bottom: 6px; justify-content: center; }
+  .cam.mini { width: 70px; }
+}
+@media (max-width: 1000px) {
+  body.portrait .camstrip { top: 2px; }
+  body.portrait .feltwrap:has(.camstrip .cam) .felt { top: 62px; }
+  body.portrait .cam.mini { width: 76px; }
+}
+@media (max-height: 500px) { body:not(.portrait) .feltwrap:has(.camstrip .cam) .felt { left: 80px; } }

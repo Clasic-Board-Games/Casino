@@ -253,19 +253,51 @@ export function spotChips(spot: string, size = 34, max = 4) {
   return html ? `<span class="stacks">${html}</span>` : '';
 }
 
-// ---- seat list ---------------------------------------------------------------------------
+// ---- seat list: camera seat cards (Low Tide look) ------------------------------------------
+// MOCKUP: ?camdemo fakes cameras and mics so the layout can be judged without a call.
+const DEMO = new URLSearchParams(location.search).has('camdemo');
+const FELTCAMS = new URLSearchParams(location.search).has('feltcams');
+const DEMO_P: Record<string, { cam?: string; mic: boolean; talk?: boolean }> = {
+  Mom: { cam: 'mom', mic: true, talk: true }, Jake: { cam: 'jake', mic: false }, Grandpa: { mic: true },
+  Cade: { cam: 'cade', mic: true }, Aunt: { cam: 'aunt', mic: true }, Tess: { mic: false },
+};
+type CamState = { cam: string | null; mic: 'on' | 'off' | 'none'; talk: boolean };
+function camState(s: NonNullable<TableView['seats'][number]>, me: boolean): CamState {
+  if (DEMO) { const d = DEMO_P[s.name] ?? { mic: true }; return { cam: d.cam ? `camdemo/${d.cam}.svg` : null, mic: d.mic ? 'on' : 'off', talk: !!d.talk }; }
+  if (s.bot) return { cam: null, mic: 'none', talk: false };
+  return { cam: null, mic: !voice.room ? 'none' : (me ? voice.micOn : true) ? 'on' : 'off', talk: voice.room ? voice.isTalking(s.id!, me) : false };
+}
+function camTile(s: NonNullable<TableView['seats'][number]>, me: boolean, cls = 'cam') {
+  const c = camState(s, me);
+  const media = c.cam ? `<img class="feed${me ? ' mirror' : ''}" src="${c.cam}" alt="">` : `<div class="camoff"><span class="cav" style="background:${s.color}">${esc(s.initials)}</span><i>${s.bot && !DEMO ? 'bot' : 'camera off'}</i></div>`;
+  const mic = c.mic === 'none' ? '' : `<span class="mic ${c.mic}">${c.mic === 'on' ? 'mic on' : 'mic off'}</span>`;
+  return `<div class="${cls}${c.talk ? ' talk' : ''}" style="--seat:${s.color}">${media}<div class="cbar"><b>${esc(me ? 'You' : s.name)}</b>${mic}</div></div>`;
+}
 function renderSeats(v: TableView) {
   const label = felt!.betLabel ?? ((k: string) => k);
+  const open = v.seats.filter(s => !s).length;
   $('#seatList').innerHTML = v.seats.map((s, i) => {
-    if (!s) return `<div class="seatcard empty"><span class="sn">Seat ${i + 1}</span><span class="note">Open</span></div>`;
+    if (!s) return '';
     const bets = Object.entries(s.bets).filter(([, a]) => a > 0);
-    const talk = !s.bot && voice.room ? voice.isTalking(s.id!, i === v.you) : false;
-    return `<div class="seatcard${i === v.you ? ' me' : ''}${talk ? ' talk' : ''}${s.connected ? '' : ' away'}" style="--seat:${s.color}">
-      <div class="sh">${s.bot ? `<span class="botav" style="background:${s.color}">${esc(s.initials)}</span>` : bridge.avatarImg(s.id!, s.name, 26)}<b>${esc(s.name)}${s.bot ? ' <i>bot</i>' : ''}</b>
-      <span class="grow"></span>${s.lastNet != null && v.phase === 'result' ? `<span class="${s.lastNet >= 0 ? 'win' : 'loss'}">${signed(s.lastNet)}</span>` : ''}</div>
-      <div class="sb">${bets.length ? bets.map(([k, a]) => `<span>${esc(label(k))} <b>${fmt(a)}</b></span>`).join('') : '<span class="note">No bets</span>'}</div>
-      ${i === v.you ? `<div class="note">Bank ${fmt(s.bank)}</div>` : ''}</div>`;
-  }).join('') + bridge.invitedHtml(v.roomId, v.seats.filter(Boolean).map(s => s!.id ?? ''), 'seatcard invited') + `<div class="seatfoot">${bridge.inviteButtonHtml('Invite friends', 'soft')}</div>`;
+    const me = i === v.you;
+    return `<div class="seatcard cseat${me ? ' me' : ''}${s.connected ? '' : ' away'}" style="--seat:${s.color}">
+      ${camTile(s, me)}
+      <div class="sb">${bets.length ? bets.map(([k, a]) => `<span>${esc(label(k))} <b>${fmt(a)}</b></span>`).join('') : '<span class="note">No bets</span>'}
+      ${s.lastNet != null && v.phase === 'result' ? `<span class="${s.lastNet >= 0 ? 'win' : 'loss'}">${signed(s.lastNet)}</span>` : ''}</div>
+      ${me ? `<div class="note bk">Bank ${fmt(s.bank)}</div>` : ''}</div>`;
+  }).join('') + (open ? `<div class="openseats">${open} open seat${open === 1 ? '' : 's'}</div>` : '') + bridge.invitedHtml(v.roomId, v.seats.filter(Boolean).map(s => s!.id ?? ''), 'seatcard invited') + `<div class="seatfoot">${bridge.inviteButtonHtml('Invite friends', 'soft')}</div>`;
+  // phone: strip of small camera tiles over the felt (tap one for a big view with that player's bets)
+  $('#camStrip').innerHTML = v.seats.map((s, i) => s ? camTile(s, i === v.you, 'cam mini') : '').join('');
+  if (DEMO) requestAnimationFrame(() => {
+    const w = document.createTreeWalker($('#felt'), NodeFilter.SHOW_TEXT); let n: Node | null;
+    while ((n = w.nextNode())) if (n.nodeValue?.includes(' · bot')) n.nodeValue = n.nodeValue.replace(' · bot', '');
+  });
+  if (FELTCAMS) requestAnimationFrame(() => {
+    document.querySelectorAll<HTMLElement>('.bjseat').forEach((el, i) => {
+      const s = v.seats[i]; el.querySelector('.fcam')?.remove();
+      if (s) el.insertAdjacentHTML('beforeend', camTile(s, i === v.you, 'cam fcam'));
+    });
+  });
 }
 
 function showResults(v: TableView) {
@@ -312,6 +344,9 @@ function renderMedia() {
   const mic = $('#micBtn');
   mic.hidden = !live;
   mic.classList.toggle('on', voice.micOn); mic.setAttribute('aria-pressed', String(voice.micOn));
+  const cam = $('#camBtn');
+  cam.hidden = !live && !DEMO;
+  if (DEMO) { mic.hidden = false; mic.classList.add('on'); cam.classList.add('on'); }
 }
 
 export function initTable() {
