@@ -98,4 +98,34 @@ describe('Paper Moon Casino server', () => {
       await t.leave();
     }
   }, 60000);
+  it('Tidewheel: bets settle after the spin, and Quick Seat keeps single and double zero apart', async () => {
+    const c = client('Dee');
+    const hub = await c.joinOrCreate('hub');
+    ignore(hub, 'me', 'chatHistory', 'online', 'rooms', '+', '-', 'claimed', 'board');
+    await next(hub, 'wallet');
+    hub.send('quickSeat', { game: 'tidewheel', tier: 'low', wheel: 'amer' });
+    const seat = await next<any>(hub, 'seat');
+    const t = await c.joinById(seat.roomId);
+    ignore(t, 'chat', 'chat:history', 'pong', 'locked');
+    let v = await next<any>(t, 'view', m => m.you != null);
+    expect(v.rl.wheel).toBe('amer');
+    expect(v.rl.partage).toBe(false);
+    expect(v.betSeconds).toBe(30);
+    t.send('bet', { spot: 'n00', amount: 5 });
+    t.send('bet', { spot: 'rd', amount: 25 });
+    v = await next<any>(t, 'view', m => m.seats[m.you].bets.rd === 25 && m.seats[m.you].bets.n00 === 5);
+    t.send('bet', { spot: 'f4', amount: 5 });
+    expect((await next<any>(t, 'toast')).text).toMatch(/not a spot/);
+    t.send('ready');
+    const spun = await next<any>(t, 'view', m => m.phase === 'dealing' && m.rl.spin != null, 20000);
+    const done = await next<any>(t, 'view', m => m.phase === 'result', 20000);
+    const pocket = spun.rl.spin.pocket;
+    expect(done.rl.history[0]).toBe(pocket);
+    const me = done.seats[done.you];
+    const want = (pocket === 37 ? 5 * 35 : -5) + ([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36].includes(pocket) ? 25 : -25);
+    expect(me.lastNet).toBe(want);
+    expect(Object.keys(me.bets)).toHaveLength(0);
+    await t.leave();
+    await hub.leave();
+  }, 40000);
 });

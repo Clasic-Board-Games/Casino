@@ -19,7 +19,7 @@ type Mic = 'on' | 'off' | 'muted' | 'none';
 export type Place = 'rail' | 'strip' | 'seat';
 
 /** Tables whose cameras sit at the seats on the felt (Cade, 2026-12-07). */
-export const FELT_GAMES = new Set(['velvet-ace', 'velvet-nine', 'showdown']);
+export const FELT_GAMES = new Set(['velvet-ace', 'velvet-nine', 'showdown', 'tidewheel']);
 /** Players whose camera you hid from the big view (this browser only, until you reload). */
 const hidden = new Set<string>();
 
@@ -122,7 +122,7 @@ export function fillCams(root: ParentNode, v: TableView) {
   });
 }
 
-/** Cards at the seats on the felt: under each seat on blackjack and hold'em, a row along the rail on baccarat. */
+/** Cards at the seats on the felt: under each seat on blackjack and hold'em, a row along the rail on baccarat and roulette. */
 export function placeFeltCams(felt: HTMLElement, v: TableView) {
   view = v;
   felt.querySelectorAll<HTMLElement>('.bjseat, .heseat').forEach((seatEl, i) => {
@@ -131,7 +131,8 @@ export function placeFeltCams(felt: HTMLElement, v: TableView) {
     update(el, v, i, 'seat');
     if (el.parentElement !== seatEl) seatEl.appendChild(el);
   });
-  const bac = felt.querySelector<HTMLElement>('.bac');
+  // Baccarat and roulette: one row of cameras along the rail.
+  const bac = felt.querySelector<HTMLElement>('.bac, .rl');
   if (bac) {
     let row = bac.querySelector<HTMLElement>(':scope > .bacams');
     if (!row) { row = document.createElement('div'); row.className = 'bacams'; bac.appendChild(row); }

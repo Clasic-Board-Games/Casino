@@ -97,13 +97,14 @@ export function initHub() {
 }
 
 let seatPending = 0;
-function quickSeat(game: GameId, crapless?: boolean) {
+function quickSeat(game: GameId, crapless?: boolean, wheel?: 'euro' | 'amer') {
   if (!hub) return toast('Connecting to the casino…', { error: true });
   if (GAME_INFO[game].kind === 'dice' && crapless === undefined) return pickCraps(game);
+  if (GAME_INFO[game].kind === 'roulette' && wheel === undefined) return pickWheel(game);
   if (Date.now() < seatPending) return; // one Quick Seat at a time (a double tap made two tables)
   seatPending = Date.now() + 4000;
   const friends = bridgeFriends();
-  hub.send('quickSeat', { game, tier, friends, ...(crapless === undefined ? {} : { crapless }) });
+  hub.send('quickSeat', { game, tier, friends, ...(crapless === undefined ? {} : { crapless }), ...(wheel === undefined ? {} : { wheel }) });
   toast(`Finding you a seat at ${GAME_INFO[game].name}…`, { ms: 1800 });
 }
 
@@ -120,6 +121,22 @@ function pickCraps(game: GameId) {
     const crapless = b.dataset.pick === 'crapless';
     localStorage.setItem('pm-crapless', crapless ? '1' : '0');
     close(); quickSeat(game, crapless);
+  });
+}
+
+/** Roulette Quick Seat asks which wheel first: Single zero or Double zero. */
+function pickWheel(game: GameId) {
+  const last = localStorage.getItem('pm-wheel') === 'amer';
+  const { el, close } = modal(`<h2>${esc(GAME_INFO[game].name)} Quick Seat</h2><p class="note">Which wheel would you like?</p>
+    <div class="pickcraps">
+      <button class="${last ? '' : 'pri'}" data-pick="euro"><b>Single zero</b><span>37 pockets. La Partage: even-money bets get half back on 0.</span></button>
+      <button class="${last ? 'pri' : ''}" data-pick="amer"><b>Double zero</b><span>38 pockets with 0 and 00. Top line bet pays 6 to 1.</span></button>
+    </div>`);
+  el.addEventListener('click', e => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pick]'); if (!b) return;
+    const wheel = b.dataset.pick === 'amer' ? 'amer' : 'euro';
+    localStorage.setItem('pm-wheel', wheel);
+    close(); quickSeat(game, undefined, wheel);
   });
 }
 
@@ -168,7 +185,7 @@ function tableRow(r: Listing, friend: boolean) {
   const g = GAME_INFO[m.game];
   const ppl = m.seats.map(s => `<span class="who${s.bot ? ' bot' : ''}${isFriend(s) ? ' fr' : ''}">${s.bot ? '' : bridge.avatarImg(s.id ?? '', s.name, 20)}${esc(s.name)}${s.bot ? ' (bot)' : ''}</span>`).join('');
   return `<div class="trow${friend ? ' friend' : ''}"><img src="./art/${m.game}.jpg" alt="" class="tthumb"><div class="grow"><b>${esc(m.name)}</b>
-    <div class="note">${esc(g.name)} · ${LIMITS[m.tier].label} ${fmt(LIMITS[m.tier].min)}–${fmt(LIMITS[m.tier].max)}${m.crapless ? ' · Crapless' : ''} · ${m.open} open seat${m.open === 1 ? '' : 's'}</div><div class="whos">${ppl}</div></div>
+    <div class="note">${esc(g.name)} · ${LIMITS[m.tier].label} ${fmt(LIMITS[m.tier].min)}–${fmt(LIMITS[m.tier].max)}${m.crapless ? ' · Crapless' : ''}${m.wheel ? (m.wheel === 'amer' ? ' · Double zero' : ' · Single zero') : ''} · ${m.open} open seat${m.open === 1 ? '' : 's'}</div><div class="whos">${ppl}</div></div>
     <div class="col">${m.open > 0 ? `<button class="pri" data-join="${r.roomId}">Join</button>` : ''}<button data-watch="${r.roomId}">Watch</button></div></div>`;
 }
 
@@ -237,6 +254,9 @@ function createTable(game: GameId) {
       <label class="field"><span>Blackjack pays</span><select name="bjPays"><option value="3:2">3 to 2</option><option value="6:5">6 to 5</option></select></label>
       <label class="field"><span>Decks</span><select name="decks"><option>6</option><option>8</option><option>2</option><option>1</option></select></label>
       <label class="field"><span>Bots</span><select name="bots"><option>0</option><option>1</option><option selected>2</option><option>3</option></select></label>`,
+    tidewheel: `<label class="field"><span>Wheel</span><select name="wheel"><option value="euro">Single zero, La Partage on</option><option value="euro0">Single zero, no La Partage</option><option value="amer">Double zero</option></select></label>
+      <label class="field"><span>Betting window</span><select name="betSeconds"><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="20">20 seconds</option><option value="15">15 seconds</option></select></label>
+      <label class="field"><span>Bots</span><select name="bots"><option>0</option><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label>`,
     showdown: `<p class="note">Classic Blind pay table, Trips on every table, 40-second decisions. Bots join only when you play alone.</p>`,
   };
   const { el, close } = modal(`<h2>Create a ${esc(g.name)} table</h2>
@@ -252,6 +272,7 @@ function createTable(game: GameId) {
     const o: Record<string, unknown> = {};
     f.forEach((v, k) => { o[k] = v; });
     o.crapless = o.crapless === '1'; o.h17 = o.h17 === '1';
+    if (o.wheel === 'euro0') { o.wheel = 'euro'; o.partage = false; }
     for (const k of ['betSeconds', 'rollTimer', 'bots', 'decks']) if (o[k] != null) o[k] = Number(o[k]);
     hub?.send('create', { game, options: o });
     close();

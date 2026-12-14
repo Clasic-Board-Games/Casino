@@ -59,6 +59,20 @@ export interface HoldemView {
   suggest: string | null;
 }
 
+export interface RouletteView {
+  wheel: 'euro' | 'amer';
+  /** Single zero only: even-money bets get half back when the ball lands on 0. */
+  partage: boolean;
+  /** The current or last spin (pocket 37 = 00). seq changes each spin. */
+  spin: { pocket: number; seq: number } | null;
+  /** How long the ball spins, in ms (the server waits this long before paying). */
+  spinMs: number;
+  /** How long the result shows before the next betting window, in ms. */
+  resultMs: number;
+  /** Newest first. */
+  history: number[];
+}
+
 export interface TableView {
   roomId: string;
   game: GameId;
@@ -76,7 +90,7 @@ export interface TableView {
   dealer: string;
   message: string;
   sub: string;
-  dice?: DiceView; bac?: BacView; bj?: BjView; holdem?: HoldemView;
+  dice?: DiceView; bac?: BacView; bj?: BjView; holdem?: HoldemView; rl?: RouletteView;
   /** Last round's results for you, by spot: chips won (+) or lost (-). */
   results: Record<string, number> | null;
   hostId: string;
@@ -86,7 +100,7 @@ export interface TableView {
 export interface TableMeta {
   game: GameId; tier: Tier; name: string; phase: Phase;
   seats: { id: string | null; name: string; bot: boolean; fam: string | null }[];
-  open: number; humans: number; crapless?: boolean; createdBy: string;
+  open: number; humans: number; crapless?: boolean; wheel?: 'euro' | 'amer'; createdBy: string;
 }
 
 export type BetMsg = { spot: string; amount: number };

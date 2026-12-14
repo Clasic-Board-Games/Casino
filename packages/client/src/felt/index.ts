@@ -3,6 +3,7 @@ import { domeroll, rollhouse } from './dice.js';
 import { baccaratFelt } from './baccarat.js';
 import { blackjackFelt } from './blackjack.js';
 import { holdemFelt } from './holdem.js';
+import { rouletteFelt } from './roulette.js';
 
 export interface Felt {
   setup(el: HTMLElement): void;
@@ -19,4 +20,4 @@ export interface Felt {
   rules?(v: TableView): string;
 }
 
-export const felts: Record<GameId, Felt> = { domeroll, rollhouse, 'velvet-nine': baccaratFelt, 'velvet-ace': blackjackFelt, showdown: holdemFelt };
+export const felts: Record<GameId, Felt> = { domeroll, rollhouse, 'velvet-nine': baccaratFelt, 'velvet-ace': blackjackFelt, showdown: holdemFelt, tidewheel: rouletteFelt };

@@ -94,6 +94,8 @@ export abstract class CasinoTable extends Room {
   protected minimumSpots(seat: Seat): string[] { void seat; return []; }
   /** Rounds only start once someone has a bet down (card games); dice keep rolling while players sit. */
   protected needsBetsToStart = true;
+  /** How long the result stays up before the next betting window (ms). */
+  protected resultMs = 3200;
   /** Extra messages a game listens to. */
   protected onGameMessage(_client: Client, _seat: Seat | null, _type: string, _m: any): void { /* none */ }
 
@@ -403,7 +405,7 @@ export abstract class CasinoTable extends Room {
       await this.playRound();
       this.phase = 'result';
       this.changed();
-      await sleep(3200);
+      await sleep(this.resultMs);
       for (const s of this.seats) if (s) s.results = null;
     }
     this.phase = 'betting'; this.deadline = null; this.message = 'Place your bets'; this.sub = '';
