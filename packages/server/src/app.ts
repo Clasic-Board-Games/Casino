@@ -12,6 +12,7 @@ import { BlackjackTable } from './rooms/BlackjackTable.js';
 import { DomerollTable, RollhouseTable } from './rooms/DiceTable.js';
 import { HoldemTable } from './rooms/HoldemTable.js';
 import { Hub } from './rooms/Hub.js';
+import { RouletteTable } from './rooms/RouletteTable.js';
 import { voiceEnabled, voiceToken } from './voice.js';
 import { report } from './report.js';
 
@@ -58,5 +59,6 @@ export function createApp() {
   gameServer.define('velvet-nine', BaccaratTable).enableRealtimeListing();
   gameServer.define('velvet-ace', BlackjackTable).enableRealtimeListing();
   gameServer.define('showdown', HoldemTable).enableRealtimeListing();
+  gameServer.define('tidewheel', RouletteTable).enableRealtimeListing();
   return { app, server, gameServer };
 }

@@ -1,10 +1,10 @@
 /** Paper Moon Casino: shared table rules. Play money only: chips are never sold, bought or cashed out. */
 
-export type GameId = 'domeroll' | 'rollhouse' | 'velvet-nine' | 'velvet-ace' | 'showdown';
-export const GAMES: GameId[] = ['domeroll', 'rollhouse', 'velvet-nine', 'velvet-ace', 'showdown'];
+export type GameId = 'domeroll' | 'rollhouse' | 'velvet-nine' | 'velvet-ace' | 'showdown' | 'tidewheel';
+export const GAMES: GameId[] = ['domeroll', 'rollhouse', 'velvet-nine', 'velvet-ace', 'showdown', 'tidewheel'];
 
 export interface GameInfo {
-  id: GameId; name: string; kind: 'dice' | 'baccarat' | 'blackjack' | 'holdem';
+  id: GameId; name: string; kind: 'dice' | 'baccarat' | 'blackjack' | 'holdem' | 'roulette';
   blurb: string; seats: number; accent: string; dealer: string;
 }
 
@@ -14,6 +14,7 @@ export const GAME_INFO: Record<GameId, GameInfo> = {
   'velvet-nine': { id: 'velvet-nine', name: 'Velvet Nine', kind: 'baccarat', blurb: 'Baccarat: Player, Banker or Tie, no commission. The biggest bettor squeezes the cards.', seats: 7, accent: '#e7c56b', dealer: 'Remy' },
   'velvet-ace': { id: 'velvet-ace', name: 'Velvet Ace', kind: 'blackjack', blurb: 'Blackjack: beat the dealer to 21. Split, double, surrender, Twins and Flash side bets.', seats: 7, accent: '#e3b04b', dealer: 'Celeste' },
   showdown: { id: 'showdown', name: "Showdown Hold'em", kind: 'holdem', blurb: "Hold'em against the house. Ante and Blind, Trips on every table, raise 4x before the flop.", seats: 6, accent: '#e0b04f', dealer: 'Vance' },
+  tidewheel: { id: 'tidewheel', name: 'Tidewheel', kind: 'roulette', blurb: 'Roulette under the moon. Single zero with La Partage, or double zero. Every inside and outside bet.', seats: 7, accent: '#ffc94a', dealer: 'Marisol' },
 };
 
 /** Low, Mid and High rooms: table limits keep a big bank from taking over a family table. */

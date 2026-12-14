@@ -92,7 +92,8 @@ function onView(v: TableView) {
   renderSeats(v);
   void syncVoice(v);
   bridge.setTable({ id: v.roomId, name: v.name, status: v.phase === 'betting' ? 'waiting' : 'playing', openSeats: v.seats.filter(s => !s || s.bot).length });
-  if (v.you != null && v.phase === 'result' && v.results) showResults(v);
+  // Roulette shows its own winnings pop-up after the number is revealed.
+  if (v.you != null && v.phase === 'result' && v.results && v.game !== 'tidewheel') showResults(v);
 }
 
 /** Every felt redraw (views, hints, phone tabs, resizes) puts the seat cameras straight back. */
@@ -126,7 +127,7 @@ function renderTop(v: TableView) {
   const tick = () => {
     if (!V?.deadline) { ring.hidden = true; return; }
     const left = Math.max(0, Math.ceil((V.deadline - Date.now()) / 1000));
-    const total = V.phase === 'betting' ? V.betSeconds : V.game === 'showdown' ? 40 : 30;
+    const total = V.phase === 'betting' ? V.betSeconds : V.game === 'showdown' ? 40 : V.rl ? V.rl.resultMs / 1000 : 30;
     ring.hidden = false;
     ring.style.setProperty('--p', String(Math.min(1, left / total)));
     $('b', ring).textContent = String(left);

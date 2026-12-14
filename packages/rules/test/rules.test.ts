@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chipStack, rackChips, rng, craps, baccarat, blackjack, holdem, type Card } from '../src/index.js';
+import { chipStack, rackChips, rng, craps, baccarat, blackjack, holdem, roulette, type Card } from '../src/index.js';
 
 const C = (s: string): Card => { const r = { A: 1, T: 10, J: 11, Q: 12, K: 13 }[s[0]] ?? Number(s[0]); return { r, s: s[1] as Card['s'] }; };
 const cards = (s: string) => s.split(' ').map(C);
@@ -189,5 +189,54 @@ describe("showdown hold'em", () => {
   it('suggests raising with an ace', () => {
     expect(holdem.suggestHoldem('pre', cards('AS 2D'), [])).toBe('play4');
     expect(holdem.suggestHoldem('pre', cards('7S 2D'), [])).toBe('check');
+  });
+});
+
+describe('roulette', () => {
+  it('has every bet on both wheels with real payouts', () => {
+    const e = roulette.spots('euro'), a = roulette.spots('amer');
+    expect(roulette.ORDER.euro).toHaveLength(37);
+    expect(roulette.ORDER.amer).toHaveLength(38);
+    expect(new Set(roulette.ORDER.amer).size).toBe(38);
+    const count = (l: typeof e, k: string) => l.filter(s => s.kind === k).length;
+    expect(count(e, 'num')).toBe(36);
+    expect(count(e, 'split')).toBe(57 + 3);
+    expect(count(e, 'street')).toBe(12);
+    expect(count(e, 'six')).toBe(11);
+    expect(roulette.spot('euro', 'f4')!.pay).toBe(8);
+    expect(roulette.spot('euro', 'tl')).toBeNull();
+    expect(roulette.spot('amer', 'tl')!.pay).toBe(6);
+    expect(roulette.spot('amer', 's0-00')!.nums).toEqual([0, 37]);
+    expect(count(a, 'zero')).toBe(2);
+    for (const s of [...e, ...a]) if (s.kind !== 'tl' && s.key !== 'tl') expect(s.pay + 1).toBe(Math.round(36 / s.nums.length));
+  });
+  it('pays straight ups, corners, outside bets and La Partage', () => {
+    const r = roulette.settle('euro', true, { n17: 25, c16: 10, rd: 25, bk: 10, d1: 20 }, 17);
+    expect(r.staked).toBe(90);
+    expect(r.back).toBe(25 * 36 + 10 * 9 + 0 + 10 * 2 + 20 * 3);
+    expect(r.results).toEqual({ n17: 875, c16: 80, rd: -25, bk: 10, d1: 40 });
+    const z = roulette.settle('euro', true, { rd: 20, n0: 5 }, 0);
+    expect(z.back).toBe(10 + 180);
+    expect(z.wins.find(w => w.partage)?.win).toBe(10);
+    const noP = roulette.settle('euro', false, { rd: 20 }, 0);
+    expect(noP.back).toBe(0);
+    const dz = roulette.settle('amer', true, { rd: 20, n00: 5, tl: 10 }, 37);
+    expect(dz.back).toBe(180 + 70);
+  });
+  it('checks spots and limits, and bots bet legal spots', () => {
+    expect(roulette.cannotBet('euro', {}, 'n00', 5, 'low')).toMatch(/not a spot/);
+    expect(roulette.cannotBet('euro', { rd: 500 }, 'rd', 5, 'low')).toMatch(/limit/);
+    expect(roulette.cannotBet('amer', {}, 'n00', 5, 'low')).toBeNull();
+    expect(roulette.belowMinimum('euro', { n1: 5, rd: 5, d0: 5 }).sort()).toEqual(['d0', 'rd']);
+    const r = rng(7);
+    for (const w of ['euro', 'amer'] as const) for (const st of ['right', 'dark', 'wild'] as const) for (let i = 0; i < 20; i++) {
+      const b = roulette.botBets(w, 'mid', 100000, r, st);
+      for (const [k, v] of Object.entries(b)) { expect(roulette.spot(w, k)).not.toBeNull(); expect(v).toBeGreaterThan(0); }
+    }
+    const seen = new Set<number>();
+    for (let i = 0; i < 2000; i++) seen.add(roulette.spin('amer', r));
+    expect(seen.size).toBe(38);
+    expect(roulette.describe(17)).toBe('17 Black · Odd · 1 to 18 · 2nd 12 · 2nd column');
+    expect(roulette.label(37)).toBe('00');
   });
 });

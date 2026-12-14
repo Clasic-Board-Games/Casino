@@ -2,7 +2,7 @@
   "name": "paper-moon-casino",
   "private": true,
   "version": "0.1.0",
-  "description": "Paper Moon Casino: five play-money 3D casino tables (dome dice, craps, baccarat, blackjack, hold'em vs the house) with one shared chip bank, for family play",
+  "description": "Paper Moon Casino: six play-money 3D casino tables (dome dice, craps, baccarat, blackjack, hold'em vs the house, roulette) with one shared chip bank, for family play",
   "workspaces": ["packages/rules", "packages/server", "packages/launcher-mock", "packages/client"],
   "scripts": {
     "build": "npm run build -w @paper-moon/rules && npm run build -w @paper-moon/server && npm run build -w @paper-moon/launcher-mock && npm run build -w @paper-moon/client",
