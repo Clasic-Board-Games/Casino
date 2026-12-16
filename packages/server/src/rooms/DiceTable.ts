@@ -38,7 +38,7 @@ abstract class DiceTable extends CasinoTable {
     for (const s of this.seats) {
       if (!s) continue;
       const feltBefore = this.feltOf(s);
-      const r = craps.resolveRoll(this.rules, before, s.bets, d1, d2);
+      const r = craps.resolveRoll(this.rules, before, s.bets, d1, d2, s.working ?? null);
       result = r;
       s.bets = r.bets;
       const res: Record<string, number> = {};
@@ -59,6 +59,12 @@ abstract class DiceTable extends CasinoTable {
     return { dice: { crapless: this.rules.crapless, odds: this.rules.odds, fieldTwelve: this.rules.fieldTwelve, buyLay: this.rules.buyLay, point: this.st.point, climb: this.st.climb, shooter: this.shooterSeat(), roll: this.roll, history: this.history } };
   }
   protected shooterSeat(): number | null { return null; }
+  /** Bets On/Off: { on: true | false | null } (null goes back to the table default). */
+  protected onGameMessage(_c: Client, s: Seat | null, type: string, m?: any) {
+    if (type !== 'working' || !s) return;
+    s.working = m?.on === true ? true : m?.on === false ? false : null;
+    this.changed();
+  }
   protected metaExtra(): Partial<TableMeta> { return { crapless: this.rules.crapless }; }
 }
 
@@ -103,7 +109,8 @@ export class RollhouseTable extends DiceTable {
     if (sh?.bot && !this.rollTimer) setTimeout(() => { this.rollNow = true; }, 7000 * config.pace);
   }
   protected readyAll() { return this.rollNow || super.readyAll(); }
-  protected onGameMessage(_c: Client, s: Seat | null, type: string) {
+  protected onGameMessage(c: Client, s: Seat | null, type: string, m?: any) {
+    super.onGameMessage(c, s, type, m);
     if (type === 'roll' && s && s.seat === this.shooter && this.phase === 'betting') { this.rollNow = true; }
   }
   protected async playRound() {

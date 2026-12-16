@@ -189,6 +189,7 @@ function initFelt() {
     if (dragged) return;
     const sp = (e.target as HTMLElement).closest<HTMLElement>('[data-spot]');
     if (!sp || !V || V.you == null) return;
+    if (felt?.tapBet?.(e.target as HTMLElement, V)) return;
     const spot = felt?.spotFor?.(sp.dataset.spot!, V) ?? sp.dataset.spot!;
     if (!spot) return;
     send('bet', { spot, amount: chip });

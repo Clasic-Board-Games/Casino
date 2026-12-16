@@ -119,9 +119,26 @@ export function cannotBet(r: CrapsRules, st: CrapsState, bets: Bets, spot: strin
   if (!SIDE.has(spot) && after < lim.min && !['passOdds', 'dpOdds', 'comeOdds', 'dcOdds'].includes(base)) {
     // Allowed to build up to the minimum chip by chip; the round checks minimums when betting closes.
   }
-  if (base === 'horn' && after % 4) return 'Horn bets go in fours (one unit on 2, 3, 11 and 12).';
   if (base === 'ce' && after % 2) return 'C & E goes in twos (half on craps, half on 11).';
   return null;
+}
+
+/**
+ * How a Horn bet splits across 2, 3, 11 and 12. Any amount works: each number gets a quarter, and chips that
+ * don't divide by four go to 12 first, then 2, then 3 (a "horn high" on the extra), like a dealer would set it.
+ */
+export function hornSplit(a: number): Record<2 | 3 | 11 | 12, number> {
+  const q = Math.floor(a / 4); const r = a - q * 4;
+  return { 2: q + (r >= 2 ? 1 : 0), 3: q + (r >= 3 ? 1 : 0), 11: q, 12: q + (r >= 1 ? 1 : 0) };
+}
+
+/** Horn result for a roll: chips back off the felt (winning share + its payout) and net profit. */
+export function hornPays(a: number, t: number): { back: number; profit: number } {
+  const s = hornSplit(a) as Record<number, number>;
+  if (![2, 3, 11, 12].includes(t) || !s[t]) return { back: 0, profit: -a };
+  const m = t === 2 || t === 12 ? 30 : 15;
+  const back = s[t] + s[t] * m;
+  return { back, profit: back - a };
 }
 
 const layMax = (r: CrapsRules, n: number, flat: number) => Math.floor((flat * oddsMultiple(r, n) * TRUE[n][0]) / TRUE[n][1] / 5) * 5;
@@ -161,8 +178,13 @@ export interface RollResult {
   newPoint: number | null;
 }
 
-/** Resolve one roll for one player's bets. */
-export function resolveRoll(r: CrapsRules, st: CrapsState, bets0: Bets, d1: number, d2: number): RollResult {
+/**
+ * Resolve one roll for one player's bets.
+ * `working` is the player's Bets On/Off call for place, buy, lay, hardway, Big 6/8 and come odds bets:
+ * null keeps the table default (off on the come-out roll, on once a point is set), true works them this roll
+ * (even on the come-out), false turns them off (they stay on the felt and neither win nor lose).
+ */
+export function resolveRoll(r: CrapsRules, st: CrapsState, bets0: Bets, d1: number, d2: number, working: boolean | null = null): RollResult {
   const b: Bets = { ...bets0 };
   const t = d1 + d2;
   const hard = d1 === d2;
@@ -180,31 +202,33 @@ export function resolveRoll(r: CrapsRules, st: CrapsState, bets0: Bets, d1: numb
   if (b.any7) { const a = take('any7'); if (t === 7) win('any7', a, a * 4, false); else lose('any7', a); }
   if (b.anyCraps) { const a = take('anyCraps'); if ([2, 3, 12].includes(t)) win('anyCraps', a, a * 7, false); else lose('anyCraps', a); }
   for (const k of Object.keys(HOPS)) if (b[k]) { const a = take(k); const [n, m] = HOPS[k]; if (t === n) win(k, a, a * m, false); else lose(k, a); }
-  if (b.horn) { const a = take('horn'); const q = a / 4; if (t === 2 || t === 12) win('horn', a, Math.floor(q * 30 - q * 3), false); else if (t === 3 || t === 11) win('horn', a, Math.floor(q * 15 - q * 3), false); else lose('horn', a); }
+  if (b.horn) { const a = take('horn'); const h = hornPays(a, t); if (h.back) { back += h.back; ev.push({ spot: 'horn', label: label('horn'), amt: h.profit, win: h.profit >= 0 }); } else lose('horn', a); }
   if (b.ce) { const a = take('ce'); const h = a / 2; if ([2, 3, 12].includes(t)) win('ce', a, Math.floor(h * 7 - h), false); else if (t === 11) win('ce', a, Math.floor(h * 15 - h), false); else lose('ce', a); }
 
-  // Big 6/8 and lay bets always work.
-  for (const n of [6, 8]) { const k = `big${n}`; if (b[k]) { if (t === 7) lose(k, take(k)); else if (t === n) win(k, b[k], b[k], true); } }
-  for (const k of Object.keys(b).filter(k => /^lay\d+$/.test(k))) {
+  // Big 6/8 and lay bets work unless the player turned their bets off.
+  const alwaysOn = working !== false;
+  for (const n of [6, 8]) { const k = `big${n}`; if (alwaysOn && b[k]) { if (t === 7) lose(k, take(k)); else if (t === n) win(k, b[k], b[k], true); } }
+  if (alwaysOn) for (const k of Object.keys(b).filter(k => /^lay\d+$/.test(k))) {
     const n = Number(k.slice(3)); const a = b[k];
     if (t === 7) win(k, a, vig(pay(a, [TRUE[n][1], TRUE[n][0]])), true);
     else if (t === n) lose(k, take(k));
   }
   // Place, buy and hardways: off on the come-out roll unless the table says otherwise (hardways always off).
-  const placeOn = pt != null || r.placeWorksOnComeOut;
+  const placeOn = working ?? (pt != null || r.placeWorksOnComeOut);
   if (placeOn) {
     for (const k of Object.keys(b).filter(k => /^place\d+$/.test(k))) { const n = Number(k.slice(5)); const a = b[k]; if (t === 7) lose(k, take(k)); else if (t === n) win(k, a, pay(a, PLACE[n]), true); }
     for (const k of Object.keys(b).filter(k => /^buy\d+$/.test(k))) { const n = Number(k.slice(3)); const a = b[k]; if (t === 7) lose(k, take(k)); else if (t === n) win(k, a, vig(pay(a, TRUE[n])), true); }
   }
-  if (pt != null) {
+  if (working ?? pt != null) {
     for (const k of Object.keys(b).filter(k => /^hard\d+$/.test(k))) { const n = Number(k.slice(4)); const a = b[k]; if (t === 7 || (t === n && !hard)) lose(k, take(k)); else if (t === n && hard) win(k, a, a * HARD[n], true); }
   }
 
   // Come points already on numbers. Their odds are off on the come-out roll (returned on a 7 or a hit).
+  const oddsOn = working ?? pt != null;
   for (const k of Object.keys(b).filter(k => /^comePt\d+$/.test(k))) {
     const n = Number(k.slice(6)); const flat = b[k]; const ok = `comeOdds${n}`; const odds = b[ok] ?? 0;
-    if (t === n) { win(k, take(k), flat, false); if (odds) { take(ok); if (pt != null) win(ok, odds, pay(odds, TRUE[n]), false); else push(ok, odds, `Come odds ${n} returned`); } }
-    else if (t === 7) { lose(k, take(k)); if (odds) { take(ok); if (pt != null) lose(ok, odds); else push(ok, odds, `Come odds ${n} returned`); } }
+    if (t === n) { win(k, take(k), flat, false); if (odds) { take(ok); if (oddsOn) win(ok, odds, pay(odds, TRUE[n]), false); else push(ok, odds, `Come odds ${n} returned`); } }
+    else if (t === 7) { lose(k, take(k)); if (odds) { take(ok); if (oddsOn) lose(ok, odds); else push(ok, odds, `Come odds ${n} returned`); } }
   }
   for (const k of Object.keys(b).filter(k => /^dcPt\d+$/.test(k))) {
     const n = Number(k.slice(4)); const flat = b[k]; const ok = `dcOdds${n}`; const odds = b[ok] ?? 0;

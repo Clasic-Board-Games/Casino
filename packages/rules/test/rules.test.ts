@@ -79,6 +79,45 @@ describe('craps', () => {
     const s = craps.resolveRoll(R, { point: null, climb: [] }, { lay10: 100 }, 3, 4);
     expect(s.back).toBe(48);
   });
+  it('horn takes any amount, extra chips go to 12, then 2, then 3', () => {
+    expect(craps.hornSplit(20)).toEqual({ 2: 5, 3: 5, 11: 5, 12: 5 });
+    expect(craps.hornSplit(25)).toEqual({ 2: 6, 3: 6, 11: 6, 12: 7 });
+    expect(craps.hornSplit(30)).toEqual({ 2: 8, 3: 7, 11: 7, 12: 8 });
+    expect(craps.hornSplit(35)).toEqual({ 2: 9, 3: 9, 11: 8, 12: 9 });
+    expect(craps.cannotBet(R, { point: null, climb: [] }, {}, 'horn', 25, 'low')).toBeNull();
+    const st = { point: null, climb: [] };
+    // 20 on the horn, 12 rolls: 5 on 12 pays 30 to 1 = 150, the other 15 lose. Back 155, net +135.
+    const h12 = craps.resolveRoll(R, st, { horn: 20 }, 6, 6);
+    expect(h12.back).toBe(155); expect(h12.events[0].amt).toBe(135);
+    // 25 on the horn (12 gets 7), 12 rolls: 7 + 210 back.
+    expect(craps.resolveRoll(R, st, { horn: 25 }, 6, 6).back).toBe(217);
+    // 25 on the horn, 11 rolls: 6 on 11 pays 15 to 1: 6 + 90 back.
+    expect(craps.resolveRoll(R, st, { horn: 25 }, 5, 6).back).toBe(96);
+    // A 7 loses it all.
+    const h7 = craps.resolveRoll(R, st, { horn: 25 }, 3, 4);
+    expect(h7.back).toBe(0); expect(h7.events[0].amt).toBe(-25);
+  });
+  it('bets On/Off: off bets stay put, on bets work on the come-out', () => {
+    const on = { point: 6, climb: [] };
+    const off = craps.resolveRoll(R, on, { place8: 30, hard8: 5, big8: 10, lay4: 40 }, 3, 4, false);
+    expect(off.back).toBe(0); expect(off.bets).toEqual({ place8: 30, hard8: 5, big8: 10, lay4: 40 });
+    const hit = craps.resolveRoll(R, on, { place8: 30, hard8: 5 }, 4, 4, false);
+    expect(hit.back).toBe(0); expect(hit.bets).toEqual({ place8: 30, hard8: 5 });
+    const out = { point: null, climb: [] };
+    const work = craps.resolveRoll(R, out, { place8: 30, hard8: 5, comePt8: 10, comeOdds8: 20 }, 4, 4, true);
+    // place 8 pays 35 (stays), hard 8 pays 45 (stays), come 8 wins 10 + 10 back, odds 20 + 24 back.
+    expect(work.back).toBe(35 + 45 + 20 + 44);
+    expect(work.bets).toEqual({ place8: 30, hard8: 5 });
+    const dflt = craps.resolveRoll(R, out, { place8: 30, comePt8: 10, comeOdds8: 20 }, 4, 4);
+    expect(dflt.back).toBe(20 + 20); expect(dflt.bets).toEqual({ place8: 30 });
+  });
+  it('crapless come bets travel to the number rolled', () => {
+    const C = { ...R, crapless: true };
+    for (const [d1, d2] of [[1, 1], [1, 2], [2, 2], [5, 6], [6, 6], [4, 5]]) {
+      const r = craps.resolveRoll(C, { point: 6, climb: [] }, { come: 10 }, d1, d2);
+      expect(r.bets).toEqual({ [`comePt${d1 + d2}`]: 10 });
+    }
+  });
   it('house edge on the pass line is about 1.4%', () => {
     const r = rng(7); let net = 0; const N = 200000;
     let st = { point: null as number | null, climb: [] as number[] };

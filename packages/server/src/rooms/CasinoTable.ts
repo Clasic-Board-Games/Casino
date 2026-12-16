@@ -32,6 +32,8 @@ export interface Seat {
   lastBets: Record<string, number>;
   lastChat: number;
   style: 'right' | 'dark' | 'wild';
+  /** Craps Bets On/Off call: null = table default, true = working (even on the come-out), false = off. */
+  working?: boolean | null;
 }
 
 export interface ChatLine { at: number; id: string; name: string; text: string; sys?: boolean }
@@ -113,6 +115,7 @@ export abstract class CasinoTable extends Room {
     this.fillBots();
 
     this.onMessage('bet', (c, m: { spot: string; amount: number }) => this.placeBet(c, m));
+    this.onMessage('press', (c, m: { spot: string }) => this.pressBet(c, m));
     this.onMessage('remove', (c, m: { spot: string; amount?: number }) => this.removeBet(c, m));
     this.onMessage('clear', c => this.clearBets(c));
     this.onMessage('undo', (c, m: { spot: string; amount: number }) => this.removeBet(c, m));
@@ -276,6 +279,23 @@ export abstract class CasinoTable extends Room {
     if (why) return c.send('toast', { text: why, error: true, spot });
     if (!bank.stake(s.id!, amount)) return c.send('toast', { text: 'Not enough chips in your bank for that.', error: true, spot, broke: true });
     s.bets[spot] = (s.bets[spot] ?? 0) + amount;
+    this.changed();
+    this.kick();
+  }
+
+  /** "Press it": double one of your bets (the same chips again on that spot). */
+  private pressBet(c: Client, m: { spot: string }) {
+    const s = this.seatOf(c);
+    if (!s) return;
+    const spot = String(m?.spot ?? '');
+    const have = s.bets[spot] ?? 0;
+    if (!have) return c.send('toast', { text: 'Tap one of your own bets to press it.', error: true, spot });
+    if (!this.bettingOpen(s)) return c.send('toast', { text: 'Bets are closed for this round.', error: true, spot });
+    const why = this.cannotBet(s, spot, have);
+    if (why) return c.send('toast', { text: why, error: true, spot });
+    if (!bank.stake(s.id!, have)) return c.send('toast', { text: 'Not enough chips in your bank to press that.', error: true, spot, broke: true });
+    s.bets[spot] = have * 2;
+    c.send('toast', { text: `Pressed: ${have.toLocaleString('en-US')} more on that bet.`, spot });
     this.changed();
     this.kick();
   }
@@ -456,7 +476,7 @@ export abstract class CasinoTable extends Room {
   protected seatView(s: Seat): SeatView {
     return {
       seat: s.seat, id: s.id, name: s.name, bot: s.bot, color: s.color, initials: initials(s.name),
-      bank: this.bankOf(s), connected: s.connected, bets: s.bets, lastNet: s.lastNet, fam: s.fam,
+      bank: this.bankOf(s), connected: s.connected, bets: s.bets, lastNet: s.lastNet, fam: s.fam, working: s.working ?? null,
       ...(this.showReady && !s.bot && this.phase === 'betting' && this.ready.has(s.id!) ? { ready: true } : {}),
     };
   }

@@ -21,6 +21,14 @@ const TRUE: Record<number, string> = { 2: '6:1', 3: '3:1', 4: '2:1', 5: '3:2', 6
 const LAYP: Record<number, string> = { 2: '1:6', 3: '1:3', 4: '1:2', 5: '2:3', 6: '5:6', 8: '5:6', 9: '2:3', 10: '1:2', 11: '1:3', 12: '1:6' };
 
 let numberMode: 'place' | 'buy' | 'lay' = 'place';
+/** Press mode: the next bet you tap doubles. */
+let pressing = false;
+/** Bets that the Bets On/Off button covers (they stay on the felt while off). */
+const OFFABLE = /^(place|buy|lay|hard|big|comeOdds)\d+$/;
+/** Come and don't come bets sit in the number box they travelled to (like a dealer moves them), odds on the gold strip. */
+const numChips = (n: number) => `comePt${n} dcPt${n} place${n} buy${n} lay${n}`;
+/** Your Bets On/Off state: your call, or the table default (off on the come-out roll, on once a point is set). */
+const betsWorking = (v: TableView) => { const me = v.you != null ? v.seats[v.you] : null; return me?.working ?? v.dice!.point != null; };
 let lastSeq = -1;
 let phoneTab: 'table' | 'props' = 'table';
 /** Set after the felt is rebuilt: put the dice back on the last roll without animating. */
@@ -47,8 +55,8 @@ function rollhouseZones(v: TableView) {
   const out: string[] = [];
   (['small', 'tall', 'all'] as const).forEach((k, i) => out.push(zone(k, { cls: 'climb', style: M(i * 23.67, 0, 23.67, 11), lbl: `${craps.CLIMB[k].label.toUpperCase()} · ${craps.CLIMB[k].pays} to 1`, extra: '', sub: '' }).replace('</span><span class="zc"', `${climbLights(k)}</span><span class="zc"`)));
   nums.forEach((n, i) => {
-    out.push(zone(`num${n}`, { cls: `num${n === 6 || n === 8 ? ' warm' : ''}`, style: M(i * bw, 12, bw, 18), lbl: String(n), sub: numSub(n), chips: `place${n} buy${n} lay${n}`, extra: `<span class="pk" data-puck="${n}"></span>` }));
-    out.push(zone(`odds${n}`, { cls: 'odds row', style: M(i * bw, 30, bw, 7), lbl: `ODDS ${TRUE[n]}`, chips: `comePt${n} comeOdds${n} dcPt${n} dcOdds${n}` }));
+    out.push(zone(`num${n}`, { cls: `num${n === 6 || n === 8 ? ' warm' : ''}`, style: M(i * bw, 12, bw, 18), lbl: String(n), sub: numSub(n), chips: numChips(n), extra: `<span class="pk" data-puck="${n}"></span>` }));
+    out.push(zone(`odds${n}`, { cls: 'odds row', style: M(i * bw, 30, bw, 7), lbl: `ODDS ${TRUE[n]}`, chips: `comeOdds${n} dcOdds${n}` }));
   });
   out.push(d.crapless ? zone(null, { cls: 'note', style: M(0, 38, 71, 5), lbl: "CRAPLESS TABLE · NO DON'T BETS" })
     : zone('dc', { cls: 'row dark', style: M(0, 38, 71, 5), lbl: "DON'T COME BAR", sub: '12 pushes' }));
@@ -75,7 +83,7 @@ function rollhouseZones(v: TableView) {
 
 // ---- Domeroll: dome on top, flat layout below (desktop) or the upright phone layout ------------------------------
 function domeNums(v: TableView, phone: boolean) {
-  return numbersOf(v).map(n => `<div class="dnum">${zone(`num${n}`, { cls: `nb${n === 6 || n === 8 ? ' warm' : ''}`, lbl: String(n), sub: numSub(n), chips: `place${n} buy${n} lay${n}`, extra: `<span class="pk" data-puck="${n}"></span>` })}${zone(`odds${n}`, { cls: 'odds row', lbl: phone ? TRUE[n] : `ODDS ${TRUE[n]}`, chips: `comePt${n} comeOdds${n} dcPt${n} dcOdds${n}` })}</div>`).join('');
+  return numbersOf(v).map(n => `<div class="dnum">${zone(`num${n}`, { cls: `nb${n === 6 || n === 8 ? ' warm' : ''}`, lbl: String(n), sub: numSub(n), chips: numChips(n), extra: `<span class="pk" data-puck="${n}"></span>` })}${zone(`odds${n}`, { cls: 'odds row', lbl: phone ? TRUE[n] : `ODDS ${TRUE[n]}`, chips: `comeOdds${n} dcOdds${n}` })}</div>`).join('');
 }
 const fieldInner = (v: TableView) => `<span class="zl fl">FIELD</span><span class="zl fn"><b class="fring">2</b> 3 · 4 · 9 · 10 · 11 <b class="fring">12</b></span><span class="zs">${v.dice!.fieldTwelve === 3 ? '2 pays double · 12 pays triple' : '2 and 12 pay double'}</span>`;
 function climbBox(v: TableView) {
@@ -169,8 +177,11 @@ function make(rollhouse: boolean): Felt {
       // Chips on every spot.
       for (const cz of stage.querySelectorAll<HTMLElement>('[data-chips]')) {
         const keys = cz.dataset.chips!.split(' ').filter(Boolean);
-        const small = cz.closest('.odds,.prop,.climb,.cgrid,.sm,.big,.pbig') ? 24 : 30;
-        patch(cz, keys.map(k => spotChips(k, small, 3)).join(''));
+        const small = cz.closest('.odds,.prop,.climb,.cgrid,.sm,.big,.pbig') || (d.crapless && cz.closest('.num,.nb')) ? 24 : 30;
+        patch(cz, keys.map(k => {
+          const h = spotChips(k, small, 3);
+          return h && /^(comePt|dcPt)/.test(k) ? `<span class="ctag" data-t="${k.startsWith('dc') ? "DON'T" : 'COME'}">${h}</span>` : h;
+        }).join(''));
       }
       for (const pk of stage.querySelectorAll<HTMLElement>('[data-puck]')) patch(pk, d.point === Number(pk.dataset.puck) ? '<span class="puck on">ON</span>' : '');
       const om = d.point ? (d.odds === '345' ? (d.point === 6 || d.point === 8 ? 5 : d.point === 5 || d.point === 9 ? 4 : 3) : parseInt(d.odds)) : 0;
@@ -183,7 +194,12 @@ function make(rollhouse: boolean): Felt {
       for (const i of stage.querySelectorAll<HTMLElement>('.lights i, .clights i')) i.classList.toggle('hit', d.climb.includes(Number(i.dataset.n)));
       // Locked bets carry a lock.
       const me = v.you != null ? v.seats[v.you] : null;
-      for (const b of stage.querySelectorAll<HTMLElement>('.mybet')) b.classList.toggle('locked', !!me && !!craps.lockedReason({ point: d.point, climb: d.climb }, me.bets, b.dataset.bet!));
+      const working = betsWorking(v);
+      for (const b of stage.querySelectorAll<HTMLElement>('.mybet')) {
+        b.classList.toggle('locked', !!me && !!craps.lockedReason({ point: d.point, climb: d.climb }, me.bets, b.dataset.bet!));
+        b.classList.toggle('betoff', !working && OFFABLE.test(b.dataset.bet!));
+      }
+      stage.classList.toggle('pressing', pressing);
       patch(q(stage, '[data-hist]'), d.history.slice(0, 12).map(n => `<span class="${n === 7 ? 'sev' : ''}">${n}</span>`).join(''));
       // Dice.
       const dice = stage.querySelectorAll<HTMLElement>('.die');
@@ -213,7 +229,12 @@ function make(rollhouse: boolean): Felt {
       const d = v.dice!;
       const modes = d.buyLay ? `<div class="seg mini" role="radiogroup" aria-label="Number boxes">${(['place', 'buy', 'lay'] as const).map(m => `<button data-act="mode-${m}" class="${numberMode === m ? 'on' : ''}">${m === 'place' ? 'Place' : m === 'buy' ? 'Buy' : 'Lay'}</button>`).join('')}</div>` : '';
       const shooter = rollhouse && v.you != null && d.shooter === v.you && v.phase === 'betting';
-      return `${modes}${shooter ? '<button class="gold big" data-act="roll">Roll the dice</button>' : ''}`;
+      const me = v.you != null ? v.seats[v.you] : null;
+      const seated = !!me && v.phase === 'betting';
+      const on = betsWorking(v);
+      const extra = me ? `<button data-act="press" class="${pressing ? 'gold' : 'soft'}" ${seated ? '' : 'disabled'} title="Tap Press, then tap one of your bets to double it">${pressing ? 'Tap a bet…' : 'Press'}</button>
+        <button data-act="working" class="onoff ${on ? 'on' : 'off'}" ${seated ? '' : 'disabled'} title="Turn your place, buy, lay, hardway, Big 6/8 and come odds bets on or off">Bets ${on ? 'ON' : 'OFF'}</button>` : '';
+      return `${modes}${extra}${shooter ? '<button class="gold big" data-act="roll">Roll the dice</button>' : ''}`;
     },
     onAction(act, _b, v) {
       if (act.startsWith('mode-')) {
@@ -223,8 +244,36 @@ function make(rollhouse: boolean): Felt {
         toast(numberMode === 'place' ? 'Number boxes take place bets.' : numberMode === 'buy' ? 'Number boxes take buy bets (true odds, 5% on wins).' : 'Number boxes take lay bets (win on a 7, 5% on wins).');
       }
       if (act === 'roll') send('roll');
+      if (act === 'press') {
+        pressing = !pressing;
+        document.dispatchEvent(new Event('rerack'));
+        this.render(v, document.querySelector('#felt')!);
+        if (pressing) toast('Tap one of your bets to press it (double it).');
+      }
+      if (act === 'working') {
+        const dflt = v.dice!.point != null;
+        const want = !betsWorking(v);
+        send('working', { on: want === dflt ? null : want });
+        toast(want ? 'Your bets are ON: place, buy, lay, hardways, Big 6/8 and come odds work this roll.' : 'Your bets are OFF: they stay on the table but don\'t win or lose until you turn them back on.');
+      }
     },
     readyButton() { return rollhouse ? '' : 'Ready'; },
+    tapBet(target, v) {
+      if (!pressing) return false;
+      pressing = false;
+      document.dispatchEvent(new Event('rerack'));
+      const me = v.you != null ? v.seats[v.you] : null;
+      let key = target.closest<HTMLElement>('.mybet[data-bet]')?.dataset.bet ?? null;
+      if (!key) {
+        const sp = target.closest<HTMLElement>('[data-spot]')?.dataset.spot;
+        // A tap on a number box presses your bet in it (place, buy or lay), a tap on the gold strip your come odds.
+        const n = sp && /\d+$/.exec(sp)?.[0];
+        const cands = !sp ? [] : sp.startsWith('num') ? [`${numberMode}${n}`, `place${n}`, `buy${n}`, `lay${n}`] : sp.startsWith('odds') ? [`comeOdds${n}`, `dcOdds${n}`] : sp === 'pass' ? ['passOdds'] : sp === 'dp' ? ['dpOdds'] : [sp];
+        key = cands.find(k => me?.bets[k]) ?? null;
+      }
+      if (key) send('press', { spot: key }); else toast('Press doubles one of your bets. Tap Press, then tap your bet.', { error: true });
+      return true;
+    },
     spotFor(spot, v) {
       const n = /^num(\d+)$/.exec(spot)?.[1];
       if (n) return `${numberMode}${n}`;
@@ -249,8 +298,9 @@ function make(rollhouse: boolean): Felt {
         <h3>Line bets</h3><p>Come-out roll: Pass wins on 7${d.crapless ? '' : ' or 11, loses on 2, 3 or 12'}; any other number becomes the point. Pass then wins if the point repeats before a 7. ${d.crapless ? 'Crapless: 2, 3, 11 and 12 are points too, and there are no don\'t bets.' : "Don't pass is the opposite (12 pushes)."} Come and Don't come work the same once a point is on.</p>
         <h3>Odds</h3><p>${d.odds === '345' ? '3-4-5x: up to 3x on 4 and 10, 4x on 5 and 9, 5x on 6 and 8.' : `Up to ${d.odds} your flat bet.`} Odds pay true odds: ${d.crapless ? '6 to 1 on 2/12, 3 to 1 on 3/11, ' : ''}2 to 1 on 4/10, 3 to 2 on 5/9, 6 to 5 on 6/8 (each number's odds payout is printed on its gold strip).${d.crapless ? ' On a crapless table you can take up to 3x odds on 2, 3, 11 and 12.' : ''} PASS ODDS sits beside the Pass line, LAY ODDS beside the Don't pass bar, and come odds on the gold strip under each number.</p>
         <h3>Numbers</h3><p>Place ${d.crapless ? '2/12 pays 11 to 2, 3/11 11 to 4, ' : ''}4/10 pays 9 to 5, 5/9 7 to 5, 6/8 7 to 6.${d.buyLay ? ' Buy pays true odds and Lay wins on a 7 at true odds, both with 5% taken from wins only.' : ''} Place and buy bets are off on the come-out roll. Big 6 and Big 8 pay even money and always work.</p>
-        <h3>One roll and hardways</h3><p>Field: 3, 4, 9, 10, 11 pay even, 2 pays double, 12 pays ${d.fieldTwelve === 3 ? 'triple' : 'double'}. Any 7 4 to 1, Any craps 7 to 1, Aces and Boxcars 30 to 1, Ace-Deuce and Yo 15 to 1.${d.buyLay ? ' Horn (one unit each on 2, 3, 11, 12) and C &amp; E (craps 7 to 1, 11 15 to 1).' : ''} Hard 6/8 9 to 1, hard 4/10 7 to 1.</p>
+        <h3>One roll and hardways</h3><p>Field: 3, 4, 9, 10, 11 pay even, 2 pays double, 12 pays ${d.fieldTwelve === 3 ? 'triple' : 'double'}. Any 7 4 to 1, Any craps 7 to 1, Aces and Boxcars 30 to 1, Ace-Deuce and Yo 15 to 1.${d.buyLay ? ' Horn takes any amount: it splits evenly across 2, 3, 11 and 12, and chips that don\'t divide by four go to 12 first, then 2, then 3. The winning number pays 30 to 1 (2 or 12) or 15 to 1 (3 or 11) on its share and the other shares lose. C &amp; E: craps 7 to 1, 11 15 to 1.' : ''} Hard 6/8 9 to 1, hard 4/10 7 to 1.</p>
         <h3>The Climb</h3><p>Opens after a seven, before the next roll. Low Climb (2, 3, 4, 5, 6 before a 7) and High Climb (8, 9, 10, 11, 12) pay 34 to 1, Full Climb (all ten) pays 175 to 1.</p>
+        <h3>Press and Bets On/Off</h3><p>Press: tap Press, then tap one of your bets to double it. Bets On/Off: turn your place, buy, lay, hardway, Big 6/8 and come odds bets off (they stay on the table and don't win or lose) or on (they work even on the come-out roll). The button shows ON once a point is set and OFF on the come-out, until you change it. Come bets sit in the box of the number they rolled, marked COME.</p>
         <h3>Taking bets down</h3><p>Drag a bet to the chip rack or off the table. Right-click or long-press takes one chip. Pass line bets after a point, come bets on a number and a running Climb are locked.</p>
         <p class="note">Play chips only.</p>`;
     },

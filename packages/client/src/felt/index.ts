@@ -16,6 +16,8 @@ export interface Felt {
   onReady?(v: TableView): void;
   /** Turn a tapped spot into the bet to send (e.g. a number box becomes place6 / buy6 / lay6). */
   spotFor?(spot: string, v: TableView): string | null;
+  /** A tap on the felt that the felt handles itself (e.g. craps Press mode); return true to skip placing a bet. */
+  tapBet?(target: HTMLElement, v: TableView): boolean;
   betLabel?(spot: string): string;
   rules?(v: TableView): string;
 }
