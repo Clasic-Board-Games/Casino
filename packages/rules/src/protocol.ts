@@ -24,6 +24,8 @@ export interface SeatView {
   talking?: boolean;
   /** Craps Bets On/Off: null = table default, true = working, false = off. */
   working?: boolean | null;
+  /** Domeroll: this person pressed Ready in the current betting window (every seat sees it). */
+  ready?: boolean;
 }
 
 export interface DiceView {

@@ -547,6 +547,15 @@ video.mirror { transform: scaleX(-1); }
 .camoff i { font: 500 11px Inter, sans-serif; color: #9a9da4; font-style: normal; }
 .cam .cbar { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: space-between; padding: 0 9px; z-index: 1; gap: 4px; }
 .cam .cbar b { font: 600 12px Inter, sans-serif; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Domeroll: who pressed Ready (every seat sees it) */
+.cam .rdy { display: none; position: absolute; top: 6px; right: 6px; z-index: 3; padding: 2px 7px; border-radius: 999px; background: #2e9b5b; color: #fff; font: 800 10.5px Inter, sans-serif; letter-spacing: .04em; text-transform: uppercase; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+.cam.ready .rdy { display: block; } .cam.ready::after { box-shadow: inset 0 0 0 3px #2e9b5b; }
+/* small cards: the name bar turns green with a check instead of the pill */
+.cam.mini.ready .rdy, .cam.fcam.ready .rdy { display: none; }
+.cam.mini.ready .cbar, .cam.fcam.ready .cbar { background: #2e9b5b; } .cam.mini.ready .cbar b::before, .cam.fcam.ready .cbar b::before { content: '✓ '; }
+.seatcard .readytag { margin: 0 2px; font: 700 11.5px Inter, sans-serif; color: #7be0a2; }
+.rackright .isready { background: #2e9b5b; border-color: #2e9b5b; color: #fff; opacity: 1; cursor: default; }
+.rackright .readyct { font: 600 12px Inter, sans-serif; color: #7be0a2; white-space: nowrap; }
 .cam .mic { font: 700 10px Inter, sans-serif; white-space: nowrap; } .mic.on { color: #7be0a2; } .mic.off { color: #ff5a36; } .mic.muted { color: #ffb74d; }
 /* small cards (phone strip, felt seats): a dot for the mic */
 .cam.mini, .cam.fcam { border-radius: 10px; }
