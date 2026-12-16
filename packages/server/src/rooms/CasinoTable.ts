@@ -424,6 +424,8 @@ export abstract class CasinoTable extends Room {
     });
   }
   ready = new Set<string>();
+  /** Send who pressed Ready to every seat (seat cards and cameras show a Ready badge). */
+  protected showReady = false;
   protected readyAll() {
     const ppl = this.activePeople();
     return ppl.length > 0 && ppl.every(s => this.ready.has(s.id!)) && ppl.some(s => this.feltOf(s) > 0);
@@ -455,6 +457,7 @@ export abstract class CasinoTable extends Room {
     return {
       seat: s.seat, id: s.id, name: s.name, bot: s.bot, color: s.color, initials: initials(s.name),
       bank: this.bankOf(s), connected: s.connected, bets: s.bets, lastNet: s.lastNet, fam: s.fam,
+      ...(this.showReady && !s.bot && this.phase === 'betting' && this.ready.has(s.id!) ? { ready: true } : {}),
     };
   }
 

@@ -145,6 +145,12 @@ function renderRack(v: TableView) {
   const betting = v.phase === 'betting';
   const felt$ = me ? Object.values(me.bets).reduce((a, b) => a + b, 0) : 0;
   const ready = felt!.readyButton?.(v) ?? 'Ready';
+  // Tables that share Ready (Domeroll): show how many people pressed it.
+  const ppl = v.seats.filter(s => s && !s.bot && s.connected);
+  const nReady = ppl.filter(s => s!.ready).length;
+  const readyBtn = !betting || !ready ? ''
+    : me?.ready ? `<button class="pri isready" disabled>✓ Ready</button>${ppl.length > 1 ? `<span class="readyct">${nReady} of ${ppl.length} ready</span>` : ''}`
+    : `<button class="pri" data-r="ready">${esc(ready)}</button>${nReady ? `<span class="readyct">${nReady} of ${ppl.length} ready</span>` : ''}`;
   $('#rack').innerHTML = v.you == null
     ? `<div class="rackmsg">${v.watching ? 'Watching this table.' : ''}</div>${v.seats.some(s => !s || s.bot) ? '<button class="pri" data-r="sit">Take a seat</button>' : v.game === 'velvet-ace' ? '<button class="pri" data-r="queue">Join the queue</button>' : '<span class="note">Table full</span>'}`
     : `<div class="rackbtns">
@@ -154,7 +160,7 @@ function renderRack(v: TableView) {
         <button data-r="double" ${betting && !felt$ ? '' : 'disabled'}>Same ×2</button>
       </div>
       <div class="chips" role="radiogroup" aria-label="Chip">${chips.map(c => rackChip(c, innerHeight < 500 ? 42 : 60, c === chip)).join('')}</div>
-      <div class="rackright">${betting && ready ? `<button class="pri" data-r="ready">${esc(ready)}</button>` : ''}<div class="acts" id="acts">${felt!.actions?.(v) ?? ''}</div></div>`;
+      <div class="rackright">${readyBtn}<div class="acts" id="acts">${felt!.actions?.(v) ?? ''}</div></div>`;
 }
 
 function initRack() {
@@ -282,8 +288,9 @@ function renderSeats(v: TableView) {
     const head = onFelt
       ? `<div class="sh">${s.bot ? `<span class="botav" style="background:${s.color}">${esc(s.initials)}</span>` : bridge.avatarImg(s.id!, s.name, 26)}<b>${esc(me ? 'You' : s.name)}${s.bot ? ' <i>bot</i>' : ''}</b></div>`
       : camSlot('rail', i);
-    return `<div class="seatcard cseat${onFelt ? ' compact' : ''}${me ? ' me' : ''}${s.connected ? '' : ' away'}" style="--seat:${s.color}">
+    return `<div class="seatcard cseat${onFelt ? ' compact' : ''}${me ? ' me' : ''}${s.connected ? '' : ' away'}${s.ready ? ' ready' : ''}" style="--seat:${s.color}">
       ${head}
+      ${s.ready ? `<div class="readytag">✓ ${me ? 'You are' : `${esc(s.name)} is`} ready</div>` : ''}
       <div class="sb">${bets.length ? bets.map(([k, a]) => `<span>${esc(label(k))} <b>${fmt(a)}</b></span>`).join('') : '<span class="note">No bets</span>'}
       ${s.lastNet != null && v.phase === 'result' ? `<span class="${s.lastNet >= 0 ? 'win' : 'loss'}">${signed(s.lastNet)}</span>` : ''}</div>
       ${me ? `<div class="note bk">Bank ${fmt(s.bank)}</div>` : ''}</div>`;

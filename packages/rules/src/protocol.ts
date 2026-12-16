@@ -22,6 +22,8 @@ export interface SeatView {
   /** Family id from the launcher token (Quick Seat prefers family tables). */
   fam: string | null;
   talking?: boolean;
+  /** Domeroll: this person pressed Ready in the current betting window (every seat sees it). */
+  ready?: boolean;
 }
 
 export interface DiceView {
