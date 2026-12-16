@@ -64,6 +64,7 @@ abstract class DiceTable extends CasinoTable {
 
 export class DomerollTable extends DiceTable {
   game: GameId = 'domeroll';
+  protected showReady = true;
   protected baseRules() { return craps.DOMEROLL_RULES; }
   protected configure(o: CreateOptions) {
     super.configure(o);

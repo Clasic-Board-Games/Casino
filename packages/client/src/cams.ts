@@ -63,7 +63,7 @@ function tile(key: string): HTMLElement {
     const b = document.createElement('button');
     b.type = 'button';
     el = b;
-    el.innerHTML = '<div class="media"></div><div class="cbar"><b></b><span class="mic"></span></div>';
+    el.innerHTML = '<div class="media"></div><span class="rdy">✓ Ready</span><div class="cbar"><b></b><span class="mic"></span></div>';
     el.addEventListener('click', () => { const i = Number(el!.dataset.seat); if (view?.seats[i]) openBig(view, i); });
     tiles.set(key, el);
   }
@@ -76,7 +76,7 @@ function update(el: HTMLElement, v: TableView, i: number, place: Place) {
   const me = i === v.you;
   const talk = talking(s, me);
   const mic = micState(s, me);
-  el.className = `${CLS[place]}${talk ? ' talk' : ''}`;
+  el.className = `${CLS[place]}${talk ? ' talk' : ''}${s.ready ? ' ready' : ''}`;
   el.style.setProperty('--seat', s.color);
   el.dataset.seat = String(i);
   el.setAttribute('aria-label', `${me ? 'Your' : `${s.name}'s`} camera. Open it big.`);
