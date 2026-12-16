@@ -5,8 +5,8 @@ they are never bought, sold or cashed out.
 
 | Table | Game |
 | --- | --- |
-| **Domeroll** | Dice in a glass dome; every seat bets the same roll. Classic or Crapless, the Climb side bet, 20 s betting window (8 or 12 selectable). Upright on phones. |
-| **Rollhouse** | Craps with a shooter. Classic or Crapless, odds 3-4-5x (2x/10x options), Field 2 and 12 double, Buy/Lay at 5% on wins, Big 6/8, the Climb (34/34/175), roll timer off/20/40. |
+| **Domeroll** | Dice in a glass dome; every seat bets the same roll. Classic or Crapless, the Climb side bet, no timer: the dome pops once everyone presses Ready. Upright on phones. |
+| **Rollhouse** | Craps with a shooter. Classic or Crapless, odds 3-4-5x (2x/10x options), Field 2 and 12 double, Buy/Lay at 5% on wins, Big 6/8, the Climb (34/34/175), no roll timer (the shooter rolls when ready). |
 | **Velvet Nine** | No-commission baccarat (Banker 6 pays half), Tie 8:1, Player/Banker pair 11:1, squeeze for the biggest bettor on each side, big road plus every road. |
 | **Velvet Ace** | Six-deck blackjack, S17 (H17 option), 3:2 (6:5 option), DAS, split to 4, late surrender, insurance, Twins and Flash side bets, basic-strategy hints, watch and queue when full. |
 | **Showdown Hold'em** | Hold'em against the house: Ante = Blind, Trips on every table, Play 4x/3x, 2x, 1x, 40 s decisions, optional suggested play. |

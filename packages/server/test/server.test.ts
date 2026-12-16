@@ -123,14 +123,72 @@ describe('Paper Moon Casino server', () => {
     // Once the dropped connection's window runs out, Eli must still own the seat (it used to be taken away,
     // with every bet on it) and can still bet.
     await new Promise(r => setTimeout(r, 1500));
-    const v = await next<any>(tb2, 'view', m => m.phase === 'betting');
-    expect(v.you).toBe(first.you);
-    expect(v.seats[v.you].connected).toBe(true);
     tb2.send('bet', { spot: 'field', amount: 25 });
     const bet = await next<any>(tb2, 'view', m => m.you != null && m.seats[m.you]?.bets.field === 25);
+    expect(bet.you).toBe(first.you);
+    expect(bet.seats[bet.you].connected).toBe(true);
     expect(bet.seats.filter(Boolean)).toHaveLength(2);
     await tb2.leave(); await ta.leave();
   }, 15000);
+
+  it('Domeroll has no timer: the dome waits for every Ready (classic and crapless)', async () => {
+    for (const crapless of [false, true]) {
+      const a = client(`Kit-${crapless}`), b = client(`Lu-${crapless}`);
+      const ta = await a.create('domeroll', { tier: 'low', crapless, betSeconds: 8 }); // a stale timer option is ignored
+      ignore(ta, 'chat', 'chat:history', 'pong', 'locked', 'toast');
+      const v0 = await next<any>(ta, 'view', m => m.you != null);
+      expect(v0.deadline).toBeNull();
+      const tb = await b.joinById(ta.roomId);
+      ignore(tb, 'chat', 'chat:history', 'pong', 'locked', 'toast');
+      await next<any>(tb, 'view', m => m.you != null);
+      ta.send('bet', { spot: 'pass', amount: 25 });
+      ta.send('ready');
+      // Well past the old 8 s window (pace 0.02 made that 160 ms): still betting, nothing rolled.
+      await new Promise(r => setTimeout(r, 800));
+      tb.send('bet', { spot: 'field', amount: 25 });
+      const v = await next<any>(tb, 'view', m => m.seats[m.you]?.bets.field === 25);
+      expect(v.phase).toBe('betting');
+      expect(v.deadline).toBeNull();
+      expect(v.dice.roll).toBeNull();
+      expect(v.seats.filter((s: any) => s?.ready)).toHaveLength(1);
+      tb.send('ready');
+      await next<any>(ta, 'view', m => m.dice.roll != null && m.phase === 'result', 20000);
+      await tb.leave(); await ta.leave();
+    }
+  }, 60000);
+
+  it('Rollhouse has no roll timer: the shooter rolls, and the dice pass when the shooter leaves', async () => {
+    for (const crapless of [false, true]) {
+      const a = client(`Max-${crapless}`), b = client(`Ned-${crapless}`);
+      const ta = await a.create('rollhouse', { tier: 'low', crapless, rollTimer: 20 }); // a stale timer option is ignored
+      ignore(ta, 'chat', 'chat:history', 'pong', 'locked', 'toast');
+      const v0 = await next<any>(ta, 'view', m => m.you != null && m.dice.shooter != null);
+      expect(v0.deadline).toBeNull();
+      expect(v0.dice.shooter).toBe(v0.you);
+      const tb = await b.joinById(ta.roomId);
+      ignore(tb, 'chat', 'chat:history', 'pong', 'locked', 'toast');
+      await next<any>(tb, 'view', m => m.you != null);
+      await new Promise(r => setTimeout(r, 800));
+      ta.send('bet', { spot: 'pass', amount: 25 });
+      const wait = await next<any>(tb, 'view', m => m.seats[v0.you]?.bets.pass === 25);
+      expect(wait.phase).toBe('betting');
+      expect(wait.dice.roll).toBeNull();
+      // Only the shooter can roll.
+      tb.send('roll');
+      await new Promise(r => setTimeout(r, 400));
+      ta.send('roll');
+      const r1 = await next<any>(tb, 'view', m => m.dice.roll != null && m.phase === 'result', 20000);
+      expect(r1.dice.roll.total).toBeGreaterThanOrEqual(2);
+      // The shooter stands up: Ned gets the dice without anyone waiting on a timer.
+      await next<any>(tb, 'view', m => m.phase === 'betting', 20000);
+      await ta.leave();
+      const passed = await next<any>(tb, 'view', m => m.phase === 'betting' && m.dice.shooter === m.you, 20000);
+      expect(passed.deadline).toBeNull();
+      tb.send('roll');
+      await next<any>(tb, 'view', m => m.dice.roll != null && m.dice.roll.seq !== r1.dice.roll.seq && m.phase === 'result', 20000);
+      await tb.leave();
+    }
+  }, 60000);
 
   it('Velvet Nine, Velvet Ace and Showdown play full rounds', async () => {
     for (const [game, spot] of [['velvet-nine', 'B'], ['velvet-ace', 'main'], ['showdown', 'ante']] as const) {
