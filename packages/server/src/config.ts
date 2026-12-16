@@ -15,6 +15,8 @@ export const config = {
   gameId: env.GAME_ID ?? 'paper-moon',
   /** Speeds up every table pause (tests set this low). 1 = normal. */
   pace: Number(env.TABLE_PACE ?? 1),
+  /** How long a dropped player keeps their seat and bets while their app reconnects. */
+  reconnectSeconds: Number(env.RECONNECT_SECONDS ?? 60),
   launcher: {
     /** Base URL of the launcher API, e.g. https://launcher.example.com/api. Empty: an in-memory chip bank (dev only). */
     apiUrl: env.LAUNCHER_API_URL ?? '',

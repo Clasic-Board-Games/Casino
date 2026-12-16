@@ -63,12 +63,34 @@ function attach(r: Room) {
   r.onMessage('chat:history', (l: any[]) => { chat = l; renderChat(); });
   r.onMessage('chat', (l: any) => { chat.push(l); if (chat.length > 120) chat.shift(); renderChat(); if (!document.body.classList.contains('talk') && !l.sys) $('#chatBtn').classList.add('ping'); });
   r.onMessage('pong', () => {});
-  r.onLeave(code => {
+  r.onLeave(async code => {
+    if (room !== r) return;
+    // A dropped connection (phone locked, app switched, Wi-Fi blip): rejoin the same seat with the reconnection
+    // token while the server still holds it, so the seat and every bet on it stay yours.
+    if (code > 1000 && code !== 4000 && await rejoin(r)) return;
     if (room !== r) return;
     room = null; V = null; forget(); bridge.setTable(null); clearCams(); void voice.leave();
     if (code > 1000 && code !== 4000) toast('Lost the table connection.', { error: true });
     location.hash = 'floor';
   });
+}
+
+/** Try to get back into a dropped table for about 50 seconds (the server holds the seat for 60). */
+async function rejoin(r: Room): Promise<boolean> {
+  toast('Connection lost. Reconnecting…');
+  for (const wait of [500, 1000, 2000, 3000, 5000, 8000, 13000, 18000]) {
+    await new Promise(res => setTimeout(res, wait));
+    if (room !== r) return true; // you left or opened another table meanwhile
+    try {
+      const nr = await authed().reconnect(r.reconnectionToken);
+      if (room !== r) { void nr.leave(true).catch(() => {}); return true; }
+      room = nr;
+      attach(nr);
+      toast('Back at the table.');
+      return true;
+    } catch { /* not back yet */ }
+  }
+  return false;
 }
 
 export async function leaveTable() {

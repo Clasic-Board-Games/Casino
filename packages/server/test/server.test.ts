@@ -10,7 +10,7 @@ let shutdown: () => Promise<void>;
 
 beforeAll(async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'paper-moon-'));
-  Object.assign(config, { devAuth: true, dataDir: dir, pace: 0.02 });
+  Object.assign(config, { devAuth: true, dataDir: dir, pace: 0.02, reconnectSeconds: 1 });
   Object.assign(config.launcher, { apiUrl: '' });
   const { bank } = await import('../src/bank.js');
   (bank as any).dir = path.join(dir, 'chips');
@@ -102,6 +102,33 @@ describe('Paper Moon Casino server', () => {
       await tb.leave(); await ta.leave();
     }
   }, 60000);
+
+  it('Domeroll: a player who drops and comes back on a new connection keeps their seat', async () => {
+    const a = client('Dee'), b = client('Eli');
+    const ta = await a.create('domeroll', { tier: 'low', bots: 1 });
+    ignore(ta, 'chat', 'chat:history', 'pong', 'locked', 'toast');
+    await next<any>(ta, 'view', m => m.you != null);
+    const tb = await b.joinById(ta.roomId);
+    ignore(tb, 'chat', 'chat:history', 'pong', 'locked', 'toast');
+    const first = await next<any>(tb, 'view', m => m.you != null);
+    // Eli's phone drops (not a real leave), and the game is reopened on a fresh connection before the
+    // reconnection window (1 s in tests) ends.
+    await tb.leave(false);
+    const tb2 = await client('Eli').joinById(ta.roomId);
+    ignore(tb2, 'chat', 'chat:history', 'pong', 'locked', 'toast');
+    const back = await next<any>(tb2, 'view', m => m.you != null);
+    expect(back.you).toBe(first.you);
+    // Once the dropped connection's window runs out, Eli must still own the seat (it used to be taken away,
+    // with every bet on it) and can still bet.
+    await new Promise(r => setTimeout(r, 1500));
+    const v = await next<any>(tb2, 'view', m => m.phase === 'betting');
+    expect(v.you).toBe(first.you);
+    expect(v.seats[v.you].connected).toBe(true);
+    tb2.send('bet', { spot: 'field', amount: 25 });
+    const bet = await next<any>(tb2, 'view', m => m.you != null && m.seats[m.you]?.bets.field === 25);
+    expect(bet.seats.filter((s: any) => s && !s.bot)).toHaveLength(2);
+    await tb2.leave(); await ta.leave();
+  }, 15000);
 
   it('Velvet Nine, Velvet Ace and Showdown play full rounds', async () => {
     for (const [game, spot] of [['velvet-nine', 'B'], ['velvet-ace', 'main'], ['showdown', 'ante']] as const) {

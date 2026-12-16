@@ -48,7 +48,6 @@ export interface CreateOptions {
 
 const BOT_NAMES = ['Mom', 'Jake', 'Grandpa', 'Nana Jo', 'Grandpa Lou', 'Mia', 'Aunt Liz', 'Uncle Ray', 'Rosa', 'Theo'];
 export const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, Math.max(0, ms * config.pace)));
-const RECONNECT_SECONDS = 60;
 
 /** Friendly default names for tables nobody named. */
 const TABLE_NAMES = ['Crescent', 'Starlight', 'Lantern', 'Comet', 'Harbor', 'Orchid', 'Juniper', 'Moonbeam', 'Aurora', 'Nightjar', 'Velvet', 'Meteor', 'Lucky Seven', 'Silver', 'Twilight', 'Halo'];
@@ -165,10 +164,13 @@ export abstract class CasinoTable extends Room {
     if (!consented) {
       this.changed();
       try {
-        const back = await this.allowReconnection(client, RECONNECT_SECONDS);
+        const back = await this.allowReconnection(client, config.reconnectSeconds);
         seat.sessionId = back.sessionId; seat.connected = true;
         return this.changed();
       } catch { /* gone */ }
+      // Only the connection that dropped gives up the seat. If the player already sat back down on a new
+      // connection (onJoin moved the seat to it), leaving now would take down their live bets and seat.
+      if (seat.sessionId !== client.sessionId || !this.seats.includes(seat)) return this.changed();
     }
     this.leaveSeat(seat);
   }
