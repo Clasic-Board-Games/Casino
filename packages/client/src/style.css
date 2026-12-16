@@ -738,3 +738,13 @@ video.mirror { transform: scaleX(-1); }
   .ptitle { font-size: 22px; } .omsg b { font-size: 20px; }
   .resn.big { width: 110px; height: 110px; font-size: 48px; }
 }
+
+/* Craps: come bets sit in their number box with a small COME tag; Bets On/Off; Press mode */
+.ctag { position: relative; display: inline-flex; }
+.ctag::after { content: attr(data-t); position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); font: 900 7px/1 Inter, sans-serif; letter-spacing: .04em; padding: 1px 3px; border-radius: 4px; background: #ff7a5c; color: #1a0a05; white-space: nowrap; pointer-events: none; }
+.mybet.betoff { filter: grayscale(.85) brightness(.8); }
+.mybet.betoff::after { content: 'OFF'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 900 9px/1 Inter, sans-serif; padding: 2px 4px; border-radius: 6px; background: #14161b; color: #fbf8f1; border: 1px solid #fbf8f1; pointer-events: none; }
+button.onoff.on { background: #1f7a4d; border-color: #5fe08b; color: #eafff2; }
+button.onoff.off { background: #14161b; border-color: #fbf8f1; color: #fbf8f1; }
+.cstage.pressing .mybet { animation: pressglow 1s ease-in-out infinite alternate; cursor: pointer; }
+@keyframes pressglow { from { filter: drop-shadow(0 0 0 #f2c14e); } to { filter: drop-shadow(0 0 7px #f2c14e); } }

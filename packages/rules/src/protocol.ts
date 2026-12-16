@@ -22,6 +22,8 @@ export interface SeatView {
   /** Family id from the launcher token (Quick Seat prefers family tables). */
   fam: string | null;
   talking?: boolean;
+  /** Craps Bets On/Off: null = table default, true = working, false = off. */
+  working?: boolean | null;
 }
 
 export interface DiceView {
