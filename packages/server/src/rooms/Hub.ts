@@ -1,6 +1,5 @@
 // The Paper Moon Casino floor: the live list of tables (Colyseus' lobby), your chip bank (daily streak, top-up,
-// rescue), chip boards, floor chat, and Quick Seat (your family's or friends' table first, else a new table
-// with bots).
+// rescue), chip boards, floor chat, and Quick Seat (your family's or friends' table first, else a new table).
 import { LobbyRoom, matchMaker, type AuthContext, type Client } from '@colyseus/core';
 import { GAMES, GAME_INFO, TIERS, type GameId, type TableMeta, type Tier } from '@paper-moon/rules';
 import { verifyPlayerToken, type Player } from '../auth.js';
@@ -100,7 +99,7 @@ export class Hub extends LobbyRoom {
 
   /**
    * Quick Seat: the best open table for this game and room (a family member or friend sitting there first,
-   * then the most people), or a new table with bots. Craps games match Classic or Crapless as picked, roulette matches Single or Double zero.
+   * then the most people), or a new table. Craps games match Classic or Crapless as picked, roulette matches Single or Double zero.
    */
   async quickSeat(p: Player, m: { game: GameId; tier?: Tier; friends?: string[]; crapless?: boolean; wheel?: 'euro' | 'amer' }): Promise<string> {
     if (!GAMES.includes(m?.game)) throw new Error('Pick a table game.');
@@ -118,13 +117,13 @@ export class Hub extends LobbyRoom {
       if (dice && !!md.crapless !== crapless) continue;
       if (wheelGame && (md.wheel ?? 'euro') !== wheel) continue;
       if (md.seats.some(s => s.id === p.id)) return r.roomId;
-      const fam = md.seats.some(s => !s.bot && ((p.fam && s.fam === p.fam) || (s.id && friends.has(s.id))));
+      const fam = md.seats.some(s => ((p.fam && s.fam === p.fam) || (s.id && friends.has(s.id))));
       const score = (fam ? 1000 : 0) + md.humans * 10 + md.open;
       if (!best || score > best.score) best = { id: r.roomId, score };
     }
     if (best && best.score >= 1000) return best.id;
-    // No family or friends table: a fresh table with bots, so you can play right away.
-    const room = await matchMaker.createRoom(m.game, { tier, ...(dice ? { crapless } : {}), ...(wheelGame ? { wheel } : {}), bots: GAME_INFO[m.game].kind === 'holdem' ? 2 : 3 });
+    // No family or friends table: a fresh table, so you can play right away (alone is fine).
+    const room = await matchMaker.createRoom(m.game, { tier, ...(dice ? { crapless } : {}), ...(wheelGame ? { wheel } : {}) });
     return room.roomId;
   }
 }

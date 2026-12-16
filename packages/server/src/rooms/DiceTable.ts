@@ -20,7 +20,6 @@ abstract class DiceTable extends CasinoTable {
   protected cannotBet(s: Seat, spot: string, amount: number) { return craps.cannotBet(this.rules, this.st, s.bets, spot, amount, this.tier); }
   protected lockReason(s: Seat, spot: string) { return craps.lockedReason(this.st, s.bets, spot); }
   protected minimumSpots(s: Seat) { return craps.belowMinimum(s.bets, this.tier); }
-  protected botBets(s: Seat) { return craps.botBets(this.rules, this.st, s.bets, this.tier, s.botBank, this.r, s.style); }
 
   /** Throw the dice and settle everyone's bets for this roll. */
   protected async throwDice(shooter: Seat | null) {
@@ -51,7 +50,6 @@ abstract class DiceTable extends CasinoTable {
     this.message = callText;
     this.sub = this.st.point ? `Point is ${this.st.point}` : 'Coming out';
     await this.settleRound(rows);
-    for (const s of this.seats) if (s?.bot && s.lastNet && Math.abs(s.lastNet) >= this.limits.min * 8 && this.r() < 0.5) this.botSay(s, s.lastNet > 0 ? ['Yes!', 'Pay me!', 'Hot dice!'][Math.floor(this.r() * 3)] : ['Ouch.', 'Next one.', 'Come on, dice.'][Math.floor(this.r() * 3)]);
     return result;
   }
 
@@ -83,7 +81,7 @@ export class DomerollTable extends DiceTable {
 export class RollhouseTable extends DiceTable {
   game: GameId = 'rollhouse';
   shooter: number | null = null;
-  /** Roll timer: 0 = the shooter rolls when ready (bots after a short pause). */
+  /** Roll timer: 0 = the shooter rolls when ready. */
   rollTimer = 20;
   private rollNow = false;
   protected baseRules() { return craps.ROLLHOUSE_RULES; }
@@ -104,9 +102,7 @@ export class RollhouseTable extends DiceTable {
     const sh = this.shooter != null ? this.seats[this.shooter] : null;
     this.rollNow = false;
     this.message = sh ? `${sh.name} has the dice` : 'Place your bets';
-    this.sub = this.rollTimer ? `Dice roll in ${this.rollTimer} seconds` : sh?.bot ? 'Shooter rolls when bets are down' : 'Shooter rolls when ready';
-    // A bot shooter, or no timer and a bot: roll after a short pause.
-    if (sh?.bot && !this.rollTimer) setTimeout(() => { this.rollNow = true; }, 7000 * config.pace);
+    this.sub = this.rollTimer ? `Dice roll in ${this.rollTimer} seconds` : 'Shooter rolls when ready';
   }
   protected readyAll() { return this.rollNow || super.readyAll(); }
   protected onGameMessage(c: Client, s: Seat | null, type: string, m?: any) {

@@ -28,7 +28,6 @@ export class RouletteTable extends CasinoTable {
   protected cannotBet(s: Seat, spot: string, amount: number) { return roulette.cannotBet(this.wheel, s.bets, spot, amount, this.tier); }
   protected lockReason() { return null; }
   protected minimumSpots(s: Seat) { return roulette.belowMinimum(this.wheel, s.bets); }
-  protected botBets(s: Seat) { return roulette.botBets(this.wheel, this.tier, s.botBank, this.r, s.style); }
 
   protected onBettingOpens() { this.message = 'Place your bets'; this.sub = `No more bets in ${this.betSeconds} seconds`; }
 
@@ -56,7 +55,6 @@ export class RouletteTable extends CasinoTable {
     for (const s of this.seats) if (s && !rows.some(r => r.seat === s)) { s.lastNet = null; s.results = null; }
     await this.settleRound(rows);
     this.deadline = Date.now() + this.resultMs * config.pace;
-    for (const s of this.seats) if (s?.bot && s.lastNet && s.lastNet >= this.limits.min * 10 && this.r() < 0.5) this.botSay(s, ['Yes!', 'Pay me!', 'Lucky number!'][Math.floor(this.r() * 3)]);
   }
 
   protected gameView(): Partial<TableView> {

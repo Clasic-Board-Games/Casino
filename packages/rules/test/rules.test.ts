@@ -262,16 +262,12 @@ describe('roulette', () => {
     const dz = roulette.settle('amer', true, { rd: 20, n00: 5, tl: 10 }, 37);
     expect(dz.back).toBe(180 + 70);
   });
-  it('checks spots and limits, and bots bet legal spots', () => {
+  it('checks spots and limits', () => {
     expect(roulette.cannotBet('euro', {}, 'n00', 5, 'low')).toMatch(/not a spot/);
     expect(roulette.cannotBet('euro', { rd: 500 }, 'rd', 5, 'low')).toMatch(/limit/);
     expect(roulette.cannotBet('amer', {}, 'n00', 5, 'low')).toBeNull();
     expect(roulette.belowMinimum('euro', { n1: 5, rd: 5, d0: 5 }).sort()).toEqual(['d0', 'rd']);
     const r = rng(7);
-    for (const w of ['euro', 'amer'] as const) for (const st of ['right', 'dark', 'wild'] as const) for (let i = 0; i < 20; i++) {
-      const b = roulette.botBets(w, 'mid', 100000, r, st);
-      for (const [k, v] of Object.entries(b)) { expect(roulette.spot(w, k)).not.toBeNull(); expect(v).toBeGreaterThan(0); }
-    }
     const seen = new Set<number>();
     for (let i = 0; i < 2000; i++) seen.add(roulette.spin('amer', r));
     expect(seen.size).toBe(38);

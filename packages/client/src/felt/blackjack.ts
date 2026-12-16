@@ -61,7 +61,7 @@ function seatHtml(v: TableView, i: number) {
       <div class="sp side fl" ${mine ? 'data-spot="flash"' : ''}><span class="lbl">FLASH</span>${seatChips(i, 'flash', 22)}</div>
     </div>
     ${side ? `<div class="sidemsg">${esc(side)}</div>` : ''}
-    <div class="plate">${s ? esc(s.name) + (s.bot ? ' · bot' : '') : 'Open seat'}</div>
+    <div class="plate">${s ? esc(s.name) : 'Open seat'}</div>
   </div>`;
 }
 

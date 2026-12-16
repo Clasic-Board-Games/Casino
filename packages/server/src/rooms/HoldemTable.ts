@@ -1,6 +1,6 @@
 // Showdown Hold'em: everyone plays their own hand against the dealer. Ante = Blind, Trips on every table,
-// Play 4x/3x before the flop, 2x after it, 1x or fold at the river. 40-second decisions. Bots sit in only
-// when someone is playing alone; family tables are people only.
+// Play 4x/3x before the flop, 2x after it, 1x or fold at the river. 40-second decisions.
+// People only: a single player plays alone against the dealer.
 import type { Client } from '@colyseus/core';
 import { holdem, Shoe, type Card, type GameId, type TableView } from '@paper-moon/rules';
 import { bank } from '../bank.js';
@@ -23,29 +23,21 @@ export class HoldemTable extends CasinoTable {
   private staked = new Map<number, number>();
   dealerHand: string | null = null;
   qualifies: boolean | null = null;
-  wantBots = 2;
 
   protected configure(_o: CreateOptions) {
     this.shoe = new Shoe(1, this.r, 1);
     this.betSeconds = 20;
   }
-  /** Bots only when one person plays alone. */
-  protected botTarget() { return this.people().filter(s => !s.leaving).length <= 1 ? Math.min(this.wantBots, this.seatCount - this.people().length) : 0; }
   protected cannotBet(s: Seat, spot: string, amount: number) {
     if (spot !== 'ante' && spot !== 'trips') return 'Not a bet on this table.';
     const why = holdem.holdemCannotBet({ ante: s.bets.ante ?? 0, trips: s.bets.trips ?? 0 }, spot, amount, this.tier);
     if (why) return why;
     // The Blind matches the Ante when betting closes, so keep enough chips for it.
-    if (spot === 'ante' && !s.bot && bank.available(s.id!) < amount * 2) return 'You need chips for the Blind too (it matches your Ante).';
+    if (spot === 'ante' && bank.available(s.id!) < amount * 2) return 'You need chips for the Blind too (it matches your Ante).';
     return null;
   }
   protected lockReason() { return null; }
   protected minimumSpots() { return ['ante']; }
-  protected botBets(_s: Seat) {
-    const b: Record<string, number> = { ante: this.limits.min * [1, 1, 2][Math.floor(this.r() * 3)] };
-    if (this.r() < 0.6) b.trips = 5;
-    return b;
-  }
   protected onBettingOpens() {
     super.onBettingOpens();
     this.street = 'bet'; this.board = []; this.dealer = []; this.showDealer = false; this.hs.clear(); this.dealerHand = null; this.qualifies = null;
@@ -60,21 +52,19 @@ export class HoldemTable extends CasinoTable {
     this.changed();
   }
   private take(s: Seat, amount: number) {
-    const ok = s.bot ? s.botBank >= amount : bank.stake(s.id!, amount);
-    if (!ok) return false;
-    if (s.bot) s.botBank -= amount;
+    if (!bank.stake(s.id!, amount)) return false;
     this.staked.set(s.seat, (this.staked.get(s.seat) ?? 0) + amount);
     return true;
   }
 
   protected async playRound() {
     const players = this.seats.filter((s): s is Seat => !!s && (s.bets.ante ?? 0) > 0);
-    for (const s of this.seats) if (s && !(s.bets.ante > 0) && this.feltOf(s)) { const a = this.feltOf(s); s.bets = {}; if (s.bot) s.botBank += a; else bank.unstake(s.id!, a); }
+    for (const s of this.seats) if (s && !(s.bets.ante > 0) && this.feltOf(s)) { const a = this.feltOf(s); s.bets = {}; bank.unstake(s.id!, a); }
     this.staked = new Map(players.map(s => [s.seat, this.feltOf(s)]));
     // Blind = Ante.
     for (const s of players) {
       if (this.take(s, s.bets.ante)) s.bets.blind = s.bets.ante;
-      else { const a = this.feltOf(s); s.bets = {}; if (s.bot) s.botBank += a; else bank.unstake(s.id!, a); this.staked.delete(s.seat); this.toSeat(s, { text: 'Not enough chips for the Blind. Your bets came back.', error: true }); }
+      else { const a = this.feltOf(s); s.bets = {}; bank.unstake(s.id!, a); this.staked.delete(s.seat); this.toSeat(s, { text: 'Not enough chips for the Blind. Your bets came back.', error: true }); }
     }
     const inHand = players.filter(s => s.bets.ante);
     this.shoe.reshuffle();
@@ -114,7 +104,7 @@ export class HoldemTable extends CasinoTable {
     await this.settleRound(rows);
   }
 
-  /** Everyone still deciding gets 40 seconds; bots and anyone away follow the suggested play. */
+  /** Everyone still deciding gets 40 seconds; anyone away follows the suggested play. */
   private async decide(street: 'pre' | 'flop' | 'river', inHand: Seat[]) {
     this.street = street;
     const waiting = inHand.filter(s => { const h = this.hs.get(s.seat)!; return !h.folded && !h.play; });
@@ -122,8 +112,8 @@ export class HoldemTable extends CasinoTable {
     for (const s of waiting) { const h = this.hs.get(s.seat)!; h.acted = false; h.decision = undefined; }
     this.message = street === 'pre' ? 'Check, or Play 3x or 4x' : street === 'flop' ? 'Check, or Play 2x' : 'Play 1x, or fold';
     this.deadline = Date.now() + DECISION_MS * config.pace;
-    // Bots think for a moment.
-    for (const s of waiting) if (s.bot || s.leaving || !s.connected) this.hs.get(s.seat)!.decision = holdem.suggestHoldem(street, this.hs.get(s.seat)!.hole, this.board);
+    // Anyone away or leaving follows the suggested play.
+    for (const s of waiting) if (s.leaving || !s.connected) this.hs.get(s.seat)!.decision = holdem.suggestHoldem(street, this.hs.get(s.seat)!.hole, this.board);
     this.changed();
     while (Date.now() < this.deadline && waiting.some(s => !this.hs.get(s.seat)!.decision && s.connected && !s.leaving)) await sleep(150);
     this.deadline = null;

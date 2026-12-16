@@ -140,14 +140,3 @@ export function derivedRoad(hist: RoadEntry[], k: 1 | 2 | 3): { red: boolean; x:
   return place(marks);
 }
 
-/** Bots bet Banker or Player, following the last winner most of the time, with an occasional side bet. */
-export function bacBotBets(hist: RoadEntry[], tier: Tier, bank: number, rnd: () => number): BacBets {
-  const unit = LIMITS[tier].min * [1, 1, 2, 4][Math.floor(rnd() * 4)];
-  if (bank < unit) return {};
-  const last = ([...hist].reverse().find(h => h.w !== 'T')?.w ?? 'B') as 'P' | 'B';
-  const side: 'P' | 'B' = rnd() < 0.65 ? last : last === 'P' ? 'B' : 'P';
-  const b: BacBets = { [side]: unit };
-  if (rnd() < 0.12 && bank > unit + 5) b.T = 5;
-  if (rnd() < 0.1 && bank > unit + 10) b[side === 'P' ? 'PP' : 'BP'] = 5;
-  return b;
-}

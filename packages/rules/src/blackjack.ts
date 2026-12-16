@@ -129,7 +129,7 @@ export function bjCannotBet(cur: { main: number; twins: number; flash: number },
 
 /**
  * Basic strategy for multi-deck, dealer stands on soft 17, double after split, late surrender.
- * Returns the best action among those legal. Used for the gold hint glow and for bots.
+ * Returns the best action among those legal. Used for the gold hint glow and for seats that are away.
  */
 export function basicStrategy(h: BjHand, up: Card, legal: BjAction[]): BjAction {
   const d = up.r === 1 ? 11 : Math.min(10, up.r);
