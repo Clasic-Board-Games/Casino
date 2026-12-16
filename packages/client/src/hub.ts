@@ -241,10 +241,8 @@ function createTable(game: GameId) {
   const g = GAME_INFO[game];
   const opt: Record<GameId, string> = {
     domeroll: `<label class="field"><span>Game</span><select name="crapless"><option value="">Classic</option><option value="1">Crapless</option></select></label>
-      <label class="field"><span>Betting window</span><select name="betSeconds"><option value="20">20 seconds</option><option value="12">12 seconds</option><option value="8">8 seconds</option></select></label>
       <label class="field"><span>Odds</span><select name="odds"><option value="345">3-4-5x</option><option value="2x">2x</option><option value="10x">10x</option></select></label>`,
     rollhouse: `<label class="field"><span>Game</span><select name="crapless"><option value="">Classic</option><option value="1">Crapless</option></select></label>
-      <label class="field"><span>Roll timer</span><select name="rollTimer"><option value="20">20 seconds</option><option value="40">40 seconds</option><option value="0">Off (shooter rolls)</option></select></label>
       <label class="field"><span>Odds</span><select name="odds"><option value="345">3-4-5x</option><option value="2x">2x</option><option value="10x">10x</option></select></label>`,
     'velvet-nine': `<label class="field"><span>Bet timer</span><select name="betSeconds"><option value="20">20 seconds</option><option value="15">15 seconds</option><option value="10">10 seconds</option></select></label>`,
     'velvet-ace': `<label class="field"><span>Dealer</span><select name="h17"><option value="">Stands on soft 17</option><option value="1">Hits soft 17</option></select></label>
@@ -268,7 +266,7 @@ function createTable(game: GameId) {
     f.forEach((v, k) => { o[k] = v; });
     o.crapless = o.crapless === '1'; o.h17 = o.h17 === '1';
     if (o.wheel === 'euro0') { o.wheel = 'euro'; o.partage = false; }
-    for (const k of ['betSeconds', 'rollTimer', 'decks']) if (o[k] != null) o[k] = Number(o[k]);
+    for (const k of ['betSeconds', 'decks']) if (o[k] != null) o[k] = Number(o[k]);
     hub?.send('create', { game, options: o });
     close();
   });

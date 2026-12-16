@@ -1,9 +1,8 @@
-// Domeroll (glass dome: everyone bets the same roll, a betting window before each roll) and Rollhouse (a shooter
-// throws the dice; the shooter rolls when ready or when the roll timer ends, and the dice pass on a seven out).
+// Domeroll (glass dome: everyone bets the same roll; the dome pops once every seat pressed Ready) and Rollhouse
+// (a shooter throws the dice when ready, and the dice pass on a seven out). Neither table has a roll timer.
 import type { Client } from '@colyseus/core';
 import { craps, die, type GameId, type TableMeta, type TableView } from '@paper-moon/rules';
 import { CasinoTable, sleep, type CreateOptions, type Seat } from './CasinoTable.js';
-import { config } from '../config.js';
 
 abstract class DiceTable extends CasinoTable {
   rules!: craps.CrapsRules;
@@ -11,6 +10,7 @@ abstract class DiceTable extends CasinoTable {
   roll: { d1: number; d2: number; total: number; call: string; seq: number } | null = null;
   history: number[] = [];
   protected needsBetsToStart = false;
+  protected timedBetting = false;
 
   protected configure(o: CreateOptions) {
     this.rules = { ...this.baseRules(), crapless: !!o.crapless, odds: (['345', '2x', '10x'] as craps.OddsMode[]).includes(o.odds as craps.OddsMode) ? (o.odds as craps.OddsMode) : '345' };
@@ -70,39 +70,49 @@ export class DomerollTable extends DiceTable {
   game: GameId = 'domeroll';
   protected showReady = true;
   protected baseRules() { return craps.DOMEROLL_RULES; }
-  protected configure(o: CreateOptions) {
-    super.configure(o);
-    // Betting window 20 s by default, 8 or 12 to play faster.
-    this.betSeconds = [8, 12, 20].includes(Number(o.betSeconds)) ? Number(o.betSeconds) : 20;
-  }
+  protected onBettingOpens() { this.message = 'Place your bets'; this.sub = 'The dome pops when everyone presses Ready'; }
   protected async playRound() { await this.throwDice(null); }
 }
 
 export class RollhouseTable extends DiceTable {
   game: GameId = 'rollhouse';
   shooter: number | null = null;
-  /** Roll timer: 0 = the shooter rolls when ready. */
-  rollTimer = 20;
   private rollNow = false;
   protected baseRules() { return craps.ROLLHOUSE_RULES; }
-  protected configure(o: CreateOptions) {
-    super.configure(o);
-    this.rollTimer = [0, 20, 40].includes(Number(o.rollTimer)) ? Number(o.rollTimer) : 20;
-    this.betSeconds = this.rollTimer || 60;
-  }
   protected shooterSeat() { return this.shooter; }
+  /** Next seat round the table that is here to shoot (connected, not leaving). */
   private nextShooter() {
-    const order = this.seats.filter(Boolean).map(s => s!.seat);
+    const order = this.seats.filter(s => s && s.connected && !s.leaving).map(s => s!.seat);
     if (!order.length) { this.shooter = null; return; }
     const after = order.find(i => this.shooter == null || i > this.shooter);
     this.shooter = after ?? order[0];
   }
-  protected onBettingOpens() {
-    if (this.shooter == null || !this.seats[this.shooter] || this.seats[this.shooter]!.leaving) this.nextShooter();
+  /** The shooter is gone for good (stood up, or their reconnection window ran out). */
+  private shooterGone() {
     const sh = this.shooter != null ? this.seats[this.shooter] : null;
-    this.rollNow = false;
+    return !sh || sh.leaving;
+  }
+  private announceShooter() {
+    const sh = this.shooter != null ? this.seats[this.shooter] : null;
     this.message = sh ? `${sh.name} has the dice` : 'Place your bets';
-    this.sub = this.rollTimer ? `Dice roll in ${this.rollTimer} seconds` : 'Shooter rolls when ready';
+    this.sub = 'Shooter rolls when ready';
+  }
+  protected onBettingOpens() {
+    if (this.shooterGone()) this.nextShooter();
+    this.rollNow = false;
+    this.announceShooter();
+  }
+  /** No roll timer, so never wait on a shooter who left: hand the dice on. A shooter whose connection only
+   *  dropped keeps the dice through the reconnection window. */
+  protected whileBetting() {
+    if (this.phase !== 'betting' || !this.shooterGone()) return;
+    const was = this.shooter;
+    this.nextShooter();
+    if (this.shooter === was) return;
+    this.announceShooter();
+    const n = this.shooter != null ? this.seats[this.shooter] : null;
+    if (n) this.sub = `Dice pass to ${n.name}. Shooter rolls when ready`;
+    this.changed();
   }
   protected readyAll() { return this.rollNow || super.readyAll(); }
   protected onGameMessage(c: Client, s: Seat | null, type: string, m?: any) {

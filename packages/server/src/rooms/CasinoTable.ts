@@ -86,6 +86,9 @@ export abstract class CasinoTable extends Room {
   protected minimumSpots(seat: Seat): string[] { void seat; return []; }
   /** Rounds only start once someone has a bet down (card games); dice keep rolling while players sit. */
   protected needsBetsToStart = true;
+  /** false: no betting timer. The round waits for Ready (or the game's own trigger, such as the shooter's roll). */
+  protected timedBetting = true;
+  private disposed = false;
   /** How long the result stays up before the next betting window (ms). */
   protected resultMs = 3200;
   /** Extra messages a game listens to. */
@@ -119,6 +122,7 @@ export abstract class CasinoTable extends Room {
   }
 
   onDispose() {
+    this.disposed = true;
     bank.off('changed', this.onBank);
     seatRegistry.remove(this.roomId);
     if (this.betTimer) clearTimeout(this.betTimer);
@@ -155,7 +159,8 @@ export abstract class CasinoTable extends Room {
       try {
         const back = await this.allowReconnection(client, config.reconnectSeconds);
         seat.sessionId = back.sessionId; seat.connected = true;
-        return this.changed();
+        this.changed();
+        return this.kick();
       } catch { /* gone */ }
       // Only the connection that dropped gives up the seat. If the player already sat back down on a new
       // connection (onJoin moved the seat to it), leaving now would take down their live bets and seat.
@@ -358,9 +363,15 @@ export abstract class CasinoTable extends Room {
       this.roundId = `${this.round}-${randomUUID().slice(0, 8)}`;
       this.ready.clear();
       this.onBettingOpens();
-      this.deadline = Date.now() + this.betSeconds * 1000 * config.pace;
+      this.deadline = this.timedBetting ? Date.now() + this.betSeconds * 1000 * config.pace : null;
       this.changed();
       await this.betWindow();
+      if (this.disposed) return;
+      if (!this.timedBetting && !this.activePeople().length) {
+        // Untimed table and everyone dropped: wait (bets stay put) until someone is back.
+        this.changed();
+        return;
+      }
       this.enforceMinimums();
       this.deadline = null;
       if (this.needsBetsToStart && !this.people().some(s => this.feltOf(s) > 0)) {
@@ -382,15 +393,20 @@ export abstract class CasinoTable extends Room {
 
   protected onBettingOpens() { this.message = 'Place your bets'; this.sub = `Bets close in ${this.betSeconds} seconds`; }
 
-  /** Wait for the betting timer, or until every person at the table pressed Ready ("done" message). */
+  /** Wait for the betting timer, or until every person at the table pressed Ready ("done" message).
+   *  Untimed tables wait for Ready only, and stop waiting if nobody connected is left at the table. */
   protected betWindow() {
     return new Promise<void>(resolve => {
       const check = () => {
-        if (!this.deadline || Date.now() >= this.deadline || this.readyAll()) { clearInterval(iv); resolve(); }
+        if (!this.disposed && !this.timedBetting) this.whileBetting();
+        const over = this.timedBetting ? !this.deadline || Date.now() >= this.deadline : !this.activePeople().length;
+        if (this.disposed || over || this.readyAll()) { clearInterval(iv); resolve(); }
       };
       const iv = setInterval(check, 200);
     });
   }
+  /** Called a few times a second while an untimed betting window is open. */
+  protected whileBetting() { /* none */ }
   ready = new Set<string>();
   /** Send who pressed Ready to every seat (seat cards and cameras show a Ready badge). */
   protected showReady = false;
