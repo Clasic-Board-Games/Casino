@@ -1,4 +1,4 @@
-// What every casino table shares: seats (people and bots), the chip bank, the betting window, placing and taking
+// What every casino table shares: seats, the chip bank, the betting window, placing and taking
 // down bets, chat, voice seats, the hub listing and the round loop. Each game adds its own rules on top.
 import { Room, type AuthContext, type Client } from '@colyseus/core';
 import {
@@ -15,15 +15,12 @@ export interface Seat {
   seat: number;
   id: string | null;
   name: string;
-  bot: boolean;
   color: string;
   fam: string | null;
   sessionId: string | null;
   connected: boolean;
   /** Left the table while bets were still locked on the felt: the seat plays them out, then frees up. */
   leaving: boolean;
-  /** Bots carry their own play stack; people use the chip bank. */
-  botBank: number;
   bets: Record<string, number>;
   lastNet: number | null;
   /** Spot -> net chips for the last round (for the result toasts). */
@@ -31,7 +28,6 @@ export interface Seat {
   /** Last round's bets, for "Same bet". */
   lastBets: Record<string, number>;
   lastChat: number;
-  style: 'right' | 'dark' | 'wild';
   /** Craps Bets On/Off call: null = table default, true = working (even on the come-out), false = off. */
   working?: boolean | null;
 }
@@ -41,12 +37,10 @@ export interface ChatLine { at: number; id: string; name: string; text: string; 
 export interface CreateOptions {
   tier?: Tier;
   name?: string;
-  bots?: number;
   betSeconds?: number;
   [k: string]: unknown;
 }
 
-const BOT_NAMES = ['Mom', 'Jake', 'Grandpa', 'Nana Jo', 'Grandpa Lou', 'Mia', 'Aunt Liz', 'Uncle Ray', 'Rosa', 'Theo'];
 export const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, Math.max(0, ms * config.pace)));
 
 /** Friendly default names for tables nobody named. */
@@ -66,7 +60,6 @@ export abstract class CasinoTable extends Room {
   sub = '';
   chat: ChatLine[] = [];
   hostId = '';
-  wantBots = 2;
   r = rng(Date.now() ^ Math.floor(Math.random() * 1e9));
   protected loopRunning = false;
   protected roundId = '';
@@ -85,8 +78,6 @@ export abstract class CasinoTable extends Room {
   protected abstract cannotBet(seat: Seat, spot: string, amount: number): string | null;
   /** Is this bet rule-locked (can't be taken down)? */
   protected abstract lockReason(seat: Seat, spot: string): string | null;
-  /** Bets the bots add this betting window. */
-  protected abstract botBets(seat: Seat): Record<string, number>;
   /** Play one round after betting closes; must settle with settleRound(). */
   protected abstract playRound(): Promise<void>;
   /** The game-specific part of the view. */
@@ -104,14 +95,12 @@ export abstract class CasinoTable extends Room {
   onCreate(o: CreateOptions) {
     this.tier = TIERS.includes(o?.tier as Tier) ? (o.tier as Tier) : 'low';
     this.betSeconds = Math.max(8, Math.min(60, Math.round(Number(o?.betSeconds) || this.betSeconds)));
-    this.wantBots = Math.max(0, Math.min(this.seatCount - 1, Math.round(Number(o?.bots ?? this.wantBots))));
     this.seats = Array.from({ length: this.seatCount }, () => null);
     this.configure(o ?? {});
     const n = String(o?.name ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40);
     this.tableName = n || `${TABLE_NAMES[[...this.roomId].reduce((a, ch) => a + ch.charCodeAt(0), 0) % TABLE_NAMES.length]} table`;
     this.maxClients = this.seatCount + 12;
     this.autoDispose = true;
-    this.fillBots();
 
     this.onMessage('bet', (c, m: { spot: string; amount: number }) => this.placeBet(c, m));
     this.onMessage('press', (c, m: { spot: string }) => this.pressBet(c, m));
@@ -135,14 +124,14 @@ export abstract class CasinoTable extends Room {
     if (this.betTimer) clearTimeout(this.betTimer);
   }
 
-  private onBank = (ids: string[]) => { if (this.seats.some(s => s && !s.bot && ids.includes(s.id!))) this.changed(); };
+  private onBank = (ids: string[]) => { if (this.seats.some(s => s && ids.includes(s.id!))) this.changed(); };
 
   async onAuth(_c: Client, _o: any, ctx: AuthContext): Promise<Player> {
     return verifyPlayerToken(ctx.token);
   }
 
   async onJoin(client: Client, options: { watch?: boolean; seat?: number }, player: Player) {
-    const existing = this.seats.find(s => s && !s.bot && s.id === player.id);
+    const existing = this.seats.find(s => s && s.id === player.id);
     if (existing) {
       existing.sessionId = client.sessionId; existing.connected = true; existing.leaving = false;
       this.system(`${existing.name} is back.`);
@@ -177,18 +166,12 @@ export abstract class CasinoTable extends Room {
 
   // ---- seats -----------------------------------------------------------------
   protected async trySit(client: Client, player: Player, want?: number) {
-    if (this.seats.some(s => s && !s.bot && s.id === player.id)) return;
+    if (this.seats.some(s => s && s.id === player.id)) return;
     const w = (await bank.load([player.id], false))[player.id];
     if (!w?.allowed) throw new Error('A parent needs to switch the casino on for you.');
-    let i = typeof want === 'number' && want >= 0 && want < this.seatCount && (!this.seats[want] || this.seats[want]!.bot) ? want : -1;
+    let i = typeof want === 'number' && want >= 0 && want < this.seatCount && !this.seats[want] ? want : -1;
     if (i < 0) i = this.seats.findIndex(s => !s);
-    if (i < 0) i = this.seats.findIndex(s => s?.bot && !Object.keys(s.bets).length);
     if (i < 0) throw new Error('This table is full. You can watch until a seat opens.');
-    if (this.seats[i]?.bot) {
-      const b = this.seats[i]!;
-      if (Object.keys(b.bets).length) throw new Error('That seat is still in this round. Try again in a moment.');
-      this.system(`${b.name} gives up the seat.`);
-    }
     this.seats[i] = this.newSeat(i, player, client.sessionId);
     this.watchers.delete(client.sessionId);
     this.system(`${player.name} sat down.`);
@@ -225,37 +208,14 @@ export abstract class CasinoTable extends Room {
     }
     if (s.id === this.hostId) this.hostId = this.people().find(p => p !== s)?.id ?? '';
     this.registerSeats();
-    this.fillBots();
     this.changed();
   }
 
   protected newSeat(i: number, p: Player, sessionId: string | null): Seat {
-    return { seat: i, id: p.id, name: this.uniqueName(p.name), bot: false, color: SEAT_COLORS[i % SEAT_COLORS.length], fam: p.fam, sessionId, connected: true, leaving: false, botBank: 0, bets: {}, lastNet: null, results: null, lastBets: {}, lastChat: 0, style: 'right' };
+    return { seat: i, id: p.id, name: this.uniqueName(p.name), color: SEAT_COLORS[i % SEAT_COLORS.length], fam: p.fam, sessionId, connected: true, leaving: false, bets: {}, lastNet: null, results: null, lastBets: {}, lastChat: 0 };
   }
 
-  protected botSeat(i: number): Seat {
-    const used = new Set(this.seats.filter(Boolean).map(s => s!.name));
-    const name = BOT_NAMES.find(n => !used.has(n)) ?? `Guest ${i + 1}`;
-    const style = (['right', 'right', 'dark', 'wild'] as const)[Math.floor(this.r() * 4)];
-    return { seat: i, id: null, name, bot: true, color: SEAT_COLORS[i % SEAT_COLORS.length], fam: null, sessionId: null, connected: true, leaving: false, botBank: this.limits.min * (200 + Math.floor(this.r() * 400)), bets: {}, lastNet: null, results: null, lastBets: {}, lastChat: 0, style };
-  }
-
-  /** Keep `wantBots` bots at the table while there are free seats (games can change who gets bots). */
-  protected fillBots() {
-    const bots = this.seats.filter(s => s?.bot).length;
-    const want = this.botTarget();
-    if (bots < want) {
-      for (let i = 0, added = 0; i < this.seatCount && added < want - bots; i++) if (!this.seats[i]) { this.seats[i] = this.botSeat(i); added++; }
-    } else if (bots > want) {
-      for (let i = this.seatCount - 1, removed = 0; i >= 0 && removed < bots - want; i--) {
-        const s = this.seats[i];
-        if (s?.bot && !Object.keys(s.bets).length) { this.seats[i] = null; removed++; }
-      }
-    }
-  }
-  protected botTarget() { return Math.min(this.wantBots, this.seatCount - this.people().length); }
-
-  people(): Seat[] { return this.seats.filter((s): s is Seat => !!s && !s.bot); }
+  people(): Seat[] { return this.seats.filter((s): s is Seat => !!s); }
   activePeople(): Seat[] { return this.people().filter(s => s.connected); }
   seatOf(c: Client): Seat | null { return this.seats.find(s => s?.sessionId === c.sessionId) ?? null; }
 
@@ -345,18 +305,8 @@ export abstract class CasinoTable extends Room {
   }
 
   /** Chips a seat can still bet. */
-  protected bankOf(s: Seat) { return s.bot ? s.botBank : bank.available(s.id!); }
+  protected bankOf(s: Seat) { return bank.available(s.id!); }
   protected feltOf(s: Seat) { return Object.values(s.bets).reduce((a, b) => a + b, 0); }
-
-  /** Bots put their chips down. */
-  protected placeBotBets() {
-    for (const s of this.seats) {
-      if (!s?.bot) continue;
-      if (s.botBank < this.limits.min * 4) s.botBank += this.limits.min * 200; // bots never run dry
-      const add = this.botBets(s);
-      for (const [k, v] of Object.entries(add)) { if (v > 0 && v <= s.botBank) { s.bets[k] = (s.bets[k] ?? 0) + v; s.botBank -= v; } }
-    }
-  }
 
   /** When betting closes: under-minimum bets go back to the player. */
   protected enforceMinimums() {
@@ -366,7 +316,7 @@ export abstract class CasinoTable extends Room {
         const a = s.bets[k];
         if (a && a < this.limits.min) {
           delete s.bets[k];
-          if (s.bot) s.botBank += a; else { bank.unstake(s.id!, a); this.toSeat(s, { text: `Table minimum is ${this.limits.min}. Your ${k} bet came back.`, error: true }); }
+          bank.unstake(s.id!, a); this.toSeat(s, { text: `Table minimum is ${this.limits.min}. Your ${k} bet came back.`, error: true });
         }
       }
     }
@@ -382,14 +332,12 @@ export abstract class CasinoTable extends Room {
       const feltAfter = this.feltOf(r.seat);
       const net = r.back + feltAfter - r.feltBefore;
       r.seat.lastNet = net; r.seat.results = r.results;
-      if (r.seat.bot) r.seat.botBank += r.back;
-      else out.push({ playerId: r.seat.id!, feltBefore: r.feltBefore, feltAfter, back: r.back, note: r.note });
+      out.push({ playerId: r.seat.id!, feltBefore: r.feltBefore, feltAfter, back: r.back, note: r.note });
     }
     await bank.settle(`${this.roomId}-${this.roundId}`, out);
     // People who left wait only for their locked bets.
     for (const s of this.seats) if (s?.leaving && !Object.keys(s.bets).length) { this.seats[s.seat] = null; this.system(`${s.name} left.`); }
     this.registerSeats();
-    this.fillBots();
   }
 
   // ---- round loop ----------------------------------------------------------------
@@ -413,17 +361,15 @@ export abstract class CasinoTable extends Room {
       this.deadline = Date.now() + this.betSeconds * 1000 * config.pace;
       this.changed();
       await this.betWindow();
-      this.placeBotBets();
       this.enforceMinimums();
       this.deadline = null;
       if (this.needsBetsToStart && !this.people().some(s => this.feltOf(s) > 0)) {
-        // Nobody bet: give the bots' chips back and wait for a bet.
-        for (const s of this.seats) if (s?.bot) { s.botBank += this.feltOf(s); s.bets = {}; }
+        // Nobody bet: wait for a bet.
         this.message = 'Place your bets'; this.sub = 'The round starts when someone bets.';
         this.changed();
         return;
       }
-      for (const s of this.seats) if (s && !s.bot) s.lastBets = { ...s.bets };
+      for (const s of this.seats) if (s) s.lastBets = { ...s.bets };
       await this.playRound();
       this.phase = 'result';
       this.changed();
@@ -463,7 +409,6 @@ export abstract class CasinoTable extends Room {
     this.pushChat({ at: Date.now(), id: p.id, name: p.name, text: t });
   }
   protected system(text: string) { this.pushChat({ at: Date.now(), id: '', name: '', text, sys: true }); }
-  protected botSay(s: Seat, text: string) { this.pushChat({ at: Date.now(), id: '', name: s.name, text }); }
   private pushChat(l: ChatLine) { this.chat.push(l); if (this.chat.length > 200) this.chat.shift(); this.broadcast('chat', l); }
   protected toSeat(s: Seat, msg: any) { const c = this.clients.find(x => x.sessionId === s.sessionId); c?.send('toast', msg); }
 
@@ -477,9 +422,9 @@ export abstract class CasinoTable extends Room {
 
   protected seatView(s: Seat): SeatView {
     return {
-      seat: s.seat, id: s.id, name: s.name, bot: s.bot, color: s.color, initials: initials(s.name),
+      seat: s.seat, id: s.id, name: s.name, color: s.color, initials: initials(s.name),
       bank: this.bankOf(s), connected: s.connected, bets: s.bets, lastNet: s.lastNet, fam: s.fam, working: s.working ?? null,
-      ...(this.showReady && !s.bot && this.phase === 'betting' && this.ready.has(s.id!) ? { ready: true } : {}),
+      ...(this.showReady && this.phase === 'betting' && this.ready.has(s.id!) ? { ready: true } : {}),
     };
   }
 
@@ -500,8 +445,8 @@ export abstract class CasinoTable extends Room {
   private async publishMeta() {
     const meta: TableMeta = {
       game: this.game, tier: this.tier, name: this.tableName, phase: this.phase,
-      seats: this.seats.filter(Boolean).map(s => ({ id: s!.id, name: s!.name, bot: s!.bot, fam: s!.fam })),
-      open: this.seats.filter(s => !s || (s.bot && !Object.keys(s.bets).length)).length,
+      seats: this.seats.filter(Boolean).map(s => ({ id: s!.id, name: s!.name, fam: s!.fam })),
+      open: this.seats.filter(s => !s).length,
       humans: this.people().filter(s => !s.leaving).length, createdBy: this.hostId, ...this.metaExtra(),
     };
     const key = JSON.stringify(meta);

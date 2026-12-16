@@ -304,30 +304,3 @@ export function call(d1: number, d2: number, point: number | null, crapless: boo
   return s;
 }
 
-/** A simple bot: Pass line with odds, a come bet or two, sometimes the field or a place bet. Returns spots to add. */
-export function botBets(r: CrapsRules, st: CrapsState, bets: Bets, tier: Tier, bank: number, rnd: () => number, style: 'right' | 'dark' | 'wild' = 'right'): Bets {
-  const unit = LIMITS[tier].min * (rnd() < 0.3 ? 2 : 1);
-  const add: Bets = {};
-  let budget = Math.max(0, bank);
-  const put = (k: string, a: number) => {
-    a = Math.floor(a / 5) * 5;
-    if (a <= 0 || a > budget) return;
-    if (cannotBet(r, st, { ...bets, ...Object.fromEntries(Object.entries(add).map(([x, v]) => [x, (bets[x] ?? 0) + v])) }, k, a, tier)) return;
-    add[k] = (add[k] ?? 0) + a; budget -= a;
-  };
-  const dark = style === 'dark' && !r.crapless;
-  if (st.point == null) {
-    if (dark) { if (!bets.dp) put('dp', unit); } else if (!bets.pass) put('pass', unit);
-    if (!st.climb.length && rnd() < (style === 'wild' ? 0.5 : 0.12)) put(rnd() < 0.5 ? 'small' : 'tall', 5);
-  } else {
-    if (dark) { if (bets.dp && !bets.dpOdds) put('dpOdds', Math.min(layMax(r, st.point, bets.dp), unit * 2)); }
-    else if (bets.pass && !bets.passOdds) put('passOdds', bets.pass * Math.min(2, oddsMultiple(r, st.point)));
-    const comes = Object.keys(bets).filter(k => /^comePt/.test(k)).length;
-    if (!dark && comes < 2 && rnd() < 0.5) put('come', unit);
-    if (!dark) for (const k of Object.keys(bets).filter(k => /^comePt\d+$/.test(k))) { const n = k.slice(6); if (!bets[`comeOdds${n}`]) put(`comeOdds${n}`, bets[k]); }
-    if (!dark && rnd() < 0.35) for (const n of [6, 8]) if (!bets[`place${n}`] && st.point !== n) put(`place${n}`, unit);
-  }
-  if (style === 'wild' && rnd() < 0.4) put('field', unit);
-  if (style === 'wild' && st.point != null && rnd() < 0.25) put('hard8', 5);
-  return add;
-}

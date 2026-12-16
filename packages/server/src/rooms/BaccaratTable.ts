@@ -14,16 +14,13 @@ export class BaccaratTable extends CasinoTable {
   squeezer: { P: number | null; B: number | null } = { P: null, B: null };
   hist: baccarat.RoadEntry[] = [];
   private squeezed = new Set<'P' | 'B'>();
-  wantBots = 3;
 
   protected configure(o: CreateOptions) {
     this.betSeconds = [10, 15, 20].includes(Number(o.betSeconds)) ? Number(o.betSeconds) : 20;
-    this.wantBots = Math.max(0, Math.min(6, Math.round(Number(o.bots ?? 3))));
   }
   protected cannotBet(s: Seat, spot: string, amount: number) { return baccarat.bacCannotBet(s.bets, spot as baccarat.BacSpot, amount, this.tier); }
   protected lockReason() { return null; }
   protected minimumSpots() { return ['P', 'B']; }
-  protected botBets(s: Seat) { return baccarat.bacBotBets(this.hist, this.tier, s.botBank, this.r) as Record<string, number>; }
   protected onBettingOpens() {
     super.onBettingOpens();
     this.hand = null; this.shown = 0; this.squeezer = { P: null, B: null };
@@ -47,7 +44,7 @@ export class BaccaratTable extends CasinoTable {
     this.hand = h; this.shown = 0;
     this.message = 'Cards out'; this.sub = '';
     this.changed();
-    // First four face down, then each side is squeezed open (a person squeezing gets a few seconds; bots are quick).
+    // First four face down, then each side is squeezed open (a person squeezing gets a few seconds).
     for (let i = 0; i < 4; i++) { await sleep(450); this.shown = 0; this.changed(); }
     this.squeezed.clear();
     for (const side of ['P', 'B'] as const) {
@@ -55,7 +52,7 @@ export class BaccaratTable extends CasinoTable {
       this.message = sq ? `${sq.name} squeezes the ${side === 'P' ? 'Player' : 'Banker'} cards` : `Dealer turns the ${side === 'P' ? 'Player' : 'Banker'} cards`;
       this.sub = side === 'P' ? 'shown:P' : 'shown:B';
       this.changed();
-      const until = Date.now() + (sq && !sq.bot ? SQUEEZE_MS : 1600) * config.pace;
+      const until = Date.now() + (sq ? SQUEEZE_MS : 1600) * config.pace;
       while (Date.now() < until && !this.squeezed.has(side)) await sleep(100);
       this.shown = side === 'P' ? 1 : 2;
       this.changed();

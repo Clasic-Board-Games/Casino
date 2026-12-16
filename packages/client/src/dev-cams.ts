@@ -1,6 +1,6 @@
 // Development only (`npm run dev`, open the casino with ?camdemo): stand-in cameras and mic states so the
 // camera cards can be laid out and checked without a LiveKit call. Drawn faces, never real people. Seats are
-// matched by name (the dev bots are Mom, Jake and Grandpa; sign in as Cade). ?micoff / ?camoff turn yours off.
+// matched by name (sign in as Cade, and as Mom, Jake or Grandpa in other tabs). ?micoff / ?camoff turn yours off.
 // Never bundled in production: main.ts only imports this file inside an import.meta.env.DEV check.
 import { dev } from './cams.js';
 import aunt from './dev-cams/aunt.svg?url';

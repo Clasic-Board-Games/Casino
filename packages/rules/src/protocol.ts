@@ -9,10 +9,9 @@ export interface SeatView {
   seat: number;
   id: string | null;
   name: string;
-  bot: boolean;
   color: string;
   initials: string;
-  /** Chips this seat can still bet (people: their chip bank minus chips on the felt; bots: their stack). */
+  /** Chips this seat can still bet (their chip bank minus chips on the felt). */
   bank: number;
   connected: boolean;
   /** Chips on each spot this round. */
@@ -103,7 +102,7 @@ export interface TableView {
 /** Listing metadata for the hub (Colyseus room metadata). */
 export interface TableMeta {
   game: GameId; tier: Tier; name: string; phase: Phase;
-  seats: { id: string | null; name: string; bot: boolean; fam: string | null }[];
+  seats: { id: string | null; name: string; fam: string | null }[];
   open: number; humans: number; crapless?: boolean; wheel?: 'euro' | 'amer'; createdBy: string;
 }
 

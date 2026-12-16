@@ -27,7 +27,7 @@ in the top bar; the camera starts on when the launcher's "join with camera" sett
 
 ## Layout
 
-- `packages/rules`: table rules, payouts, bot betting, the shared protocol and an in-memory chip bank (tested).
+- `packages/rules`: table rules, payouts, the shared protocol and an in-memory chip bank (tested).
 - `packages/server`: Colyseus server. A `hub` room (wallet, Quick Seat, listings, boards, chat) and one room type
   per table. One process holds every table, so chips can't be spent twice across tables.
 - `packages/client`: Vite + TypeScript client (floor and all six felts).

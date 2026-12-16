@@ -56,10 +56,12 @@ describe('Paper Moon Casino server', () => {
     const hub = await c.joinOrCreate('hub');
     ignore(hub, 'me', 'chatHistory', 'online', 'rooms', '+', '-', 'claimed');
     await next(hub, 'wallet');
-    const t = await c.create('domeroll', { tier: 'low', bots: 2, betSeconds: 8 });
+    const t = await c.create('domeroll', { tier: 'low', bots: 2, betSeconds: 8 }); // a stale bots option is ignored
     ignore(t, 'chat', 'chat:history', 'pong', 'locked');
     let v = await next<any>(t, 'view', m => m.you != null);
-    expect(v.seats.filter((s: any) => s?.bot)).toHaveLength(2);
+    // No bots: Ben sits alone and plays alone.
+    expect(v.seats.filter(Boolean)).toHaveLength(1);
+    expect(v.seats[v.you].bot).toBeUndefined();
     t.send('bet', { spot: 'pass', amount: 25 });
     v = await next<any>(t, 'view', m => m.seats[m.you].bets.pass === 25);
     expect(v.seats[v.you].bank).toBe(10100 - 25);
@@ -79,7 +81,7 @@ describe('Paper Moon Casino server', () => {
   it('Domeroll: every seat sees who pressed Ready (classic and crapless)', async () => {
     for (const crapless of [false, true]) {
       const a = client(`Rae-${crapless}`), b = client(`Sol-${crapless}`);
-      const ta = await a.create('domeroll', { tier: 'low', bots: 1, betSeconds: 20, crapless });
+      const ta = await a.create('domeroll', { tier: 'low', betSeconds: 20, crapless });
       ignore(ta, 'chat', 'chat:history', 'pong', 'locked', 'toast');
       await next<any>(ta, 'view', m => m.you != null);
       const tb = await b.joinById(ta.roomId);
@@ -88,12 +90,12 @@ describe('Paper Moon Casino server', () => {
       expect(vb.dice.crapless).toBe(crapless);
       ta.send('bet', { spot: 'pass', amount: 25 });
       ta.send('ready');
-      // Sol sees Rae ready, and is not ready yet; bots never show Ready.
+      // Sol sees Rae ready, and is not ready yet.
       const seen = await next<any>(tb, 'view', m => m.seats.some((s: any) => s?.ready));
       const rae = seen.seats.find((s: any) => s?.ready);
       expect(rae.name).toMatch(/^Rae/);
       expect(seen.seats[seen.you].ready).toBeUndefined();
-      expect(seen.seats.filter((s: any) => s?.bot).every((s: any) => !s.ready)).toBe(true);
+      expect(seen.seats.filter(Boolean)).toHaveLength(2);
       // Sol presses Ready: the round starts and Ready clears for the next betting window.
       tb.send('ready');
       await next<any>(ta, 'view', m => m.seats.filter((s: any) => s?.ready).length === 2 || m.phase !== 'betting');
@@ -105,7 +107,7 @@ describe('Paper Moon Casino server', () => {
 
   it('Domeroll: a player who drops and comes back on a new connection keeps their seat', async () => {
     const a = client('Dee'), b = client('Eli');
-    const ta = await a.create('domeroll', { tier: 'low', bots: 1 });
+    const ta = await a.create('domeroll', { tier: 'low' });
     ignore(ta, 'chat', 'chat:history', 'pong', 'locked', 'toast');
     await next<any>(ta, 'view', m => m.you != null);
     const tb = await b.joinById(ta.roomId);
@@ -126,14 +128,14 @@ describe('Paper Moon Casino server', () => {
     expect(v.seats[v.you].connected).toBe(true);
     tb2.send('bet', { spot: 'field', amount: 25 });
     const bet = await next<any>(tb2, 'view', m => m.you != null && m.seats[m.you]?.bets.field === 25);
-    expect(bet.seats.filter((s: any) => s && !s.bot)).toHaveLength(2);
+    expect(bet.seats.filter(Boolean)).toHaveLength(2);
     await tb2.leave(); await ta.leave();
   }, 15000);
 
   it('Velvet Nine, Velvet Ace and Showdown play full rounds', async () => {
     for (const [game, spot] of [['velvet-nine', 'B'], ['velvet-ace', 'main'], ['showdown', 'ante']] as const) {
       const c = client(`Cy-${game}`);
-      const t = await c.create(game, { tier: 'low', bots: 1 });
+      const t = await c.create(game, { tier: 'low' });
       ignore(t, 'chat', 'chat:history', 'pong', 'locked', 'toast');
       await next<any>(t, 'view', m => m.you != null);
       t.send('bet', { spot, amount: 25 });

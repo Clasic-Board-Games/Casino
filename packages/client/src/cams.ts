@@ -28,7 +28,7 @@ export const dev: { on: boolean; feed?: (s: Seat, me: boolean) => MediaStream | 
 
 function feed(s: Seat, me: boolean): MediaStream | null {
   if (dev.on && dev.feed) return dev.feed(s, me);
-  if (s.bot || !s.id || !voice.room) return null;
+  if (!s.id || !voice.room) return null;
   if (!me && (voice.blocked.has(s.id) || hidden.has(s.id))) return null;
   const src = (me ? voice.localVideo : voice.videos.get(s.id))?.srcObject;
   return src instanceof MediaStream ? src : null;
@@ -36,7 +36,7 @@ function feed(s: Seat, me: boolean): MediaStream | null {
 
 function micState(s: Seat, me: boolean): Mic {
   if (dev.on && dev.mic) return dev.mic(s, me);
-  if (s.bot || !s.id || !voice.room) return 'none';
+  if (!s.id || !voice.room) return 'none';
   if (me) return voice.micOn ? 'on' : 'off';
   if (voice.blocked.has(s.id) || voice.mutedByMe.has(s.id)) return 'muted';
   const p = voice.room.remoteParticipants.get(s.id);
@@ -45,7 +45,7 @@ function micState(s: Seat, me: boolean): Mic {
 
 function talking(s: Seat, me: boolean) {
   if (dev.on && dev.talk) return dev.talk(s, me);
-  return !s.bot && !!s.id && !!voice.room && voice.isTalking(s.id, me);
+  return !!s.id && !!voice.room && voice.isTalking(s.id, me);
 }
 
 const MIC_TEXT: Record<Mic, string> = { on: 'mic on', off: 'mic off', muted: 'muted by you', none: '' };
@@ -93,7 +93,7 @@ function update(el: HTMLElement, v: TableView, i: number, place: Place) {
     vid.classList.toggle('mirror', me);
     if (vid.paused) void vid.play().catch(() => {});
   } else {
-    const why = s.bot && !dev.on ? 'bot' : s.id && hidden.has(s.id) ? 'camera hidden' : 'camera off';
+    const why = s.id && hidden.has(s.id) ? 'camera hidden' : 'camera off';
     const sig = `${s.color}|${s.initials}|${why}`;
     if (media.dataset.off !== sig) {
       media.dataset.off = sig;
@@ -157,7 +157,7 @@ function openBig(v: TableView, i: number) {
   const me = i === v.you;
   const bets = Object.entries(s.bets).filter(([, a]) => a > 0);
   const id = s.id ?? '';
-  const canMute = !me && !s.bot && !!id && !!voice.room;
+  const canMute = !me && !!id && !!voice.room;
   const { el, close } = modal(`<div class="bigcam" style="--seat:${s.color}"><div class="bigmedia"></div>
     <div class="bighead"><b>${esc(me ? 'You' : s.name)}</b><span class="note">${bets.length ? bets.map(([k, a]) => `${esc(betName(k))} ${fmt(a)}`).join(' · ') : 'No bets'}</span></div>
     ${canMute ? `<div class="row"><button class="soft" data-mute>${voice.mutedByMe.has(id) ? 'Unmute' : 'Mute'} ${esc(s.name)}</button><button class="soft" data-hide>${hidden.has(id) ? 'Show' : 'Hide'} camera</button></div>` : ''}</div>`);

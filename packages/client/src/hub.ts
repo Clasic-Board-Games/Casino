@@ -174,8 +174,8 @@ export function moonLogo(size = 40) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 160 160" role="img" aria-label="Paper Moon Casino"><circle cx="80" cy="80" r="70" fill="#ffc94a"/><circle cx="80" cy="80" r="70" fill="none" stroke="#0b1024" stroke-width="10" stroke-dasharray="18 18"/><circle cx="80" cy="80" r="50" fill="#0b1024"/><circle cx="80" cy="80" r="44" fill="none" stroke="#ffc94a" stroke-width="2" stroke-dasharray="2 6"/><path d="M92 46a36 36 0 1 0 20 62a29 29 0 1 1 -20 -62z" fill="#ffc94a"/><circle cx="104" cy="62" r="3" fill="#fffdf7"/><circle cx="112" cy="80" r="2" fill="#fffdf7"/></svg>`;
 }
 
-function isFriend(s: { id: string | null; fam: string | null; bot: boolean }) {
-  if (s.bot || !s.id || s.id === app.me?.id) return false;
+function isFriend(s: { id: string | null; fam: string | null }) {
+  if (!s.id || s.id === app.me?.id) return false;
   if (app.me?.fam && s.fam === app.me.fam) return true;
   return bridgeFriends().includes(s.id);
 }
@@ -183,7 +183,7 @@ function isFriend(s: { id: string | null; fam: string | null; bot: boolean }) {
 function tableRow(r: Listing, friend: boolean) {
   const m = r.metadata!;
   const g = GAME_INFO[m.game];
-  const ppl = m.seats.map(s => `<span class="who${s.bot ? ' bot' : ''}${isFriend(s) ? ' fr' : ''}">${s.bot ? '' : bridge.avatarImg(s.id ?? '', s.name, 20)}${esc(s.name)}${s.bot ? ' (bot)' : ''}</span>`).join('');
+  const ppl = m.seats.map(s => `<span class="who${isFriend(s) ? ' fr' : ''}">${bridge.avatarImg(s.id ?? '', s.name, 20)}${esc(s.name)}</span>`).join('');
   return `<div class="trow${friend ? ' friend' : ''}"><img src="./art/${m.game}.jpg" alt="" class="tthumb"><div class="grow"><b>${esc(m.name)}</b>
     <div class="note">${esc(g.name)} · ${LIMITS[m.tier].label} ${fmt(LIMITS[m.tier].min)}–${fmt(LIMITS[m.tier].max)}${m.crapless ? ' · Crapless' : ''}${m.wheel ? (m.wheel === 'amer' ? ' · Double zero' : ' · Single zero') : ''} · ${m.open} open seat${m.open === 1 ? '' : 's'}</div><div class="whos">${ppl}</div></div>
     <div class="col">${m.open > 0 ? `<button class="pri" data-join="${r.roomId}">Join</button>` : ''}<button data-watch="${r.roomId}">Watch</button></div></div>`;
@@ -202,7 +202,7 @@ function renderTables() {
     const ts = mine.filter(r => r.metadata!.game === id);
     const playing = ts.reduce((a, r) => a + r.metadata!.humans, 0);
     return `<article class="gcard" style="--accent:${g.accent}"><div class="gart" style="background-image:url(./art/${id}.jpg)"></div>
-      <div class="gbody"><h3>${esc(g.name)}</h3><p>${esc(g.blurb)}</p><div class="note">${ts.length ? `${ts.length} table${ts.length === 1 ? '' : 's'} live · ${playing} playing` : 'No tables yet: Quick Seat starts one with bots'}</div>
+      <div class="gbody"><h3>${esc(g.name)}</h3><p>${esc(g.blurb)}</p><div class="note">${ts.length ? `${ts.length} table${ts.length === 1 ? '' : 's'} live · ${playing} playing` : 'No tables yet: Quick Seat starts one'}</div>
       <div class="row"><button class="pri" data-quick="${id}">Quick Seat</button><button data-create="${id}">Create table</button></div></div></article>`;
   }).join('');
   const others = mine.filter(r => !friends.includes(r)).sort((a, b) => b.metadata!.humans - a.metadata!.humans);
@@ -242,22 +242,17 @@ function createTable(game: GameId) {
   const opt: Record<GameId, string> = {
     domeroll: `<label class="field"><span>Game</span><select name="crapless"><option value="">Classic</option><option value="1">Crapless</option></select></label>
       <label class="field"><span>Betting window</span><select name="betSeconds"><option value="20">20 seconds</option><option value="12">12 seconds</option><option value="8">8 seconds</option></select></label>
-      <label class="field"><span>Odds</span><select name="odds"><option value="345">3-4-5x</option><option value="2x">2x</option><option value="10x">10x</option></select></label>
-      <label class="field"><span>Bots</span><select name="bots"><option>0</option><option>1</option><option selected>2</option><option>3</option></select></label>`,
+      <label class="field"><span>Odds</span><select name="odds"><option value="345">3-4-5x</option><option value="2x">2x</option><option value="10x">10x</option></select></label>`,
     rollhouse: `<label class="field"><span>Game</span><select name="crapless"><option value="">Classic</option><option value="1">Crapless</option></select></label>
       <label class="field"><span>Roll timer</span><select name="rollTimer"><option value="20">20 seconds</option><option value="40">40 seconds</option><option value="0">Off (shooter rolls)</option></select></label>
-      <label class="field"><span>Odds</span><select name="odds"><option value="345">3-4-5x</option><option value="2x">2x</option><option value="10x">10x</option></select></label>
-      <label class="field"><span>Bots</span><select name="bots"><option>0</option><option>1</option><option>2</option><option selected>3</option></select></label>`,
-    'velvet-nine': `<label class="field"><span>Bet timer</span><select name="betSeconds"><option value="20">20 seconds</option><option value="15">15 seconds</option><option value="10">10 seconds</option></select></label>
-      <label class="field"><span>Bots</span><select name="bots"><option>0</option><option>1</option><option>2</option><option selected>3</option><option>5</option></select></label>`,
+      <label class="field"><span>Odds</span><select name="odds"><option value="345">3-4-5x</option><option value="2x">2x</option><option value="10x">10x</option></select></label>`,
+    'velvet-nine': `<label class="field"><span>Bet timer</span><select name="betSeconds"><option value="20">20 seconds</option><option value="15">15 seconds</option><option value="10">10 seconds</option></select></label>`,
     'velvet-ace': `<label class="field"><span>Dealer</span><select name="h17"><option value="">Stands on soft 17</option><option value="1">Hits soft 17</option></select></label>
       <label class="field"><span>Blackjack pays</span><select name="bjPays"><option value="3:2">3 to 2</option><option value="6:5">6 to 5</option></select></label>
-      <label class="field"><span>Decks</span><select name="decks"><option>6</option><option>8</option><option>2</option><option>1</option></select></label>
-      <label class="field"><span>Bots</span><select name="bots"><option>0</option><option>1</option><option selected>2</option><option>3</option></select></label>`,
+      <label class="field"><span>Decks</span><select name="decks"><option>6</option><option>8</option><option>2</option><option>1</option></select></label>`,
     tidewheel: `<label class="field"><span>Wheel</span><select name="wheel"><option value="euro">Single zero, La Partage on</option><option value="euro0">Single zero, no La Partage</option><option value="amer">Double zero</option></select></label>
-      <label class="field"><span>Betting window</span><select name="betSeconds"><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="20">20 seconds</option><option value="15">15 seconds</option></select></label>
-      <label class="field"><span>Bots</span><select name="bots"><option>0</option><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label>`,
-    showdown: `<p class="note">Classic Blind pay table, Trips on every table, 40-second decisions. Bots join only when you play alone.</p>`,
+      <label class="field"><span>Betting window</span><select name="betSeconds"><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="20">20 seconds</option><option value="15">15 seconds</option></select></label>`,
+    showdown: `<p class="note">Classic Blind pay table, Trips on every table, 40-second decisions. Play alone against the dealer or with family.</p>`,
   };
   const { el, close } = modal(`<h2>Create a ${esc(g.name)} table</h2>
     <form id="ctForm" class="stack">
@@ -273,7 +268,7 @@ function createTable(game: GameId) {
     f.forEach((v, k) => { o[k] = v; });
     o.crapless = o.crapless === '1'; o.h17 = o.h17 === '1';
     if (o.wheel === 'euro0') { o.wheel = 'euro'; o.partage = false; }
-    for (const k of ['betSeconds', 'rollTimer', 'bots', 'decks']) if (o[k] != null) o[k] = Number(o[k]);
+    for (const k of ['betSeconds', 'rollTimer', 'decks']) if (o[k] != null) o[k] = Number(o[k]);
     hub?.send('create', { game, options: o });
     close();
   });

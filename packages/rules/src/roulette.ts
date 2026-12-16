@@ -1,5 +1,5 @@
 // Tidewheel roulette: the single-zero wheel (37 pockets, La Partage on by default) and the double-zero wheel
-// (38 pockets). Every inside and outside bet, real payouts, bot bets and the table limits.
+// (38 pockets). Every inside and outside bet, real payouts and the table limits.
 // Pockets are numbers; 37 stands for "00" on the double-zero wheel.
 import { LIMITS, type Tier } from './common.js';
 
@@ -121,15 +121,3 @@ export function describe(n: number) {
   return [`${n} ${colorName(n)}`, n % 2 ? 'Odd' : 'Even', n <= 18 ? '1 to 18' : '19 to 36', `${['1st', '2nd', '3rd'][Math.floor((n - 1) / 12)]} 12`, `${['1st', '2nd', '3rd'][(n - 1) % 3]} column`].join(' · ');
 }
 
-/** What a bot bets: a few favourite spots per style, in table chips. */
-export function botBets(w: Wheel, tier: Tier, bank: number, rnd: () => number, style: 'right' | 'dark' | 'wild' = 'right'): Bets {
-  const lim = LIMITS[tier];
-  const pick = <T>(a: readonly T[]) => a[Math.floor(rnd() * a.length) % a.length];
-  const unit = lim.min * pick([1, 1, 2, 4]);
-  const out: Bets = {};
-  const put = (k: string, amt: number) => { if (spot(w, k) && amt <= bank) { out[k] = (out[k] ?? 0) + amt; bank -= amt; } };
-  if (style === 'right') { put(pick(['rd', 'bk', 'ev', 'od', 'lo', 'hi']), unit * 2); if (rnd() < 0.6) put(pick(['d0', 'd1', 'd2', 'col0', 'col1', 'col2']), unit); }
-  else if (style === 'dark') { put(`n${1 + Math.floor(rnd() * 36)}`, lim.min); put(`n${pick([7, 17, 23, 32])}`, lim.min); if (rnd() < 0.5) put(pick(['n0', 'c13', 'c25', 's8-11']), lim.min); }
-  else { put(pick(['c13', 'c25', 'x5', 't6', 's17-20', 'c1']), lim.min * 2); put(pick(['rd', 'bk', 'd1']), unit); if (rnd() < 0.4) put(`n${pick([0, 17, 26, 32])}`, lim.min); }
-  return out;
-}

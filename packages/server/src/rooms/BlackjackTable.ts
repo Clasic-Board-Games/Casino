@@ -1,4 +1,4 @@
-// Velvet Ace blackjack: up to 7 seats, dealer bot, Twins and Flash side bets, insurance, split, double,
+// Velvet Ace blackjack: up to 7 seats, house dealer, Twins and Flash side bets, insurance, split, double,
 // late surrender. New players sit between rounds; a full table can watch and join the queue.
 import type { Client } from '@colyseus/core';
 import { blackjack, Shoe, type Card, type GameId, type TableView } from '@paper-moon/rules';
@@ -23,7 +23,6 @@ export class BlackjackTable extends CasinoTable {
   queue: { id: string; name: string }[] = [];
   private pending: { seat: number; action?: blackjack.BjAction; insurance?: boolean } | null = null;
   private insuranceAnswers = new Map<number, boolean>();
-  wantBots = 2;
 
   protected configure(o: CreateOptions) {
     this.rules = { decks: [1, 2, 6, 8].includes(Number(o.decks)) ? Number(o.decks) : 6, h17: !!o.h17, bjPays: o.bjPays === '6:5' ? '6:5' : '3:2', surrender: o.surrender !== false };
@@ -36,14 +35,6 @@ export class BlackjackTable extends CasinoTable {
   }
   protected lockReason() { return null; }
   protected minimumSpots() { return ['main']; }
-  protected botBets(s: Seat) {
-    const unit = this.limits.min * [1, 1, 2, 3][Math.floor(this.r() * 4)];
-    const b: Record<string, number> = { main: unit };
-    if (this.r() < 0.2) b.twins = 5;
-    if (this.r() < 0.15) b.flash = 5;
-    void s;
-    return b;
-  }
   protected onBettingOpens() {
     super.onBettingOpens();
     this.dealer = []; this.holeOpen = false; this.hands.clear(); this.side.clear(); this.insured.clear(); this.turn = null;
@@ -52,7 +43,7 @@ export class BlackjackTable extends CasinoTable {
   }
   /** Seat people from the queue when a seat is free. */
   private seatQueue() {
-    while (this.queue.length && this.seats.some(s => !s || (s.bot && !Object.keys(s.bets).length))) {
+    while (this.queue.length && this.seats.some(s => !s)) {
       const q = this.queue.shift()!;
       const c = this.clients.find(x => this.watchers.get(x.sessionId)?.id === q.id);
       if (c) void this.trySit(c, this.watchers.get(c.sessionId)!).then(() => this.changed()).catch(() => {});
@@ -73,9 +64,7 @@ export class BlackjackTable extends CasinoTable {
   /** Chips each seat put on the felt this round: opening bets plus insurance, doubles and splits. */
   private staked = new Map<number, number>();
   private extra(s: Seat, amount: number): boolean {
-    const ok = s.bot ? s.botBank >= amount : bank.stake(s.id!, amount);
-    if (!ok) return false;
-    if (s.bot) s.botBank -= amount;
+    if (!bank.stake(s.id!, amount)) return false;
     this.staked.set(s.seat, (this.staked.get(s.seat) ?? 0) + amount);
     return true;
   }
@@ -86,7 +75,7 @@ export class BlackjackTable extends CasinoTable {
     const players = this.seats.filter((s): s is Seat => !!s && (s.bets.main ?? 0) > 0);
     this.staked = new Map(players.map(s => [s.seat, this.feltOf(s)]));
     // Side bets with no main bet go back.
-    for (const s of this.seats) if (s && !(s.bets.main > 0) && this.feltOf(s)) { const a = this.feltOf(s); s.bets = {}; if (s.bot) s.botBank += a; else bank.unstake(s.id!, a); }
+    for (const s of this.seats) if (s && !(s.bets.main > 0) && this.feltOf(s)) { const a = this.feltOf(s); s.bets = {}; bank.unstake(s.id!, a); }
     const backs = new Map<number, number>();
     const res = new Map<number, Record<string, number>>();
     for (const s of players) { this.hands.set(s.seat, [blackjack.newHand(s.bets.main)]); backs.set(s.seat, 0); res.set(s.seat, {}); }
@@ -111,7 +100,7 @@ export class BlackjackTable extends CasinoTable {
       this.message = 'Insurance?'; this.sub = 'Dealer shows an ace. Insurance costs half your bet and pays 2 to 1.';
       this.changed();
       const until = Date.now() + INSURANCE_MS * config.pace;
-      const asked = players.filter(s => !s.bot && s.connected);
+      const asked = players.filter(s => s.connected);
       while (Date.now() < until && asked.some(s => !this.insuranceAnswers.has(s.seat))) await sleep(150);
       for (const s of asked) {
         if (!this.insuranceAnswers.get(s.seat)) continue;
@@ -139,8 +128,8 @@ export class BlackjackTable extends CasinoTable {
             this.message = `${s.name}${hs.length > 1 ? ` · hand ${i + 1}` : ''}`;
             this.sub = `${blackjack.total(hs[i].cards).t}${blackjack.total(hs[i].cards).soft ? ' soft' : ''} against the dealer's ${up.r === 1 ? 'ace' : blackjack.cardValue(up)}`;
             let a: blackjack.BjAction;
-            if (s.bot || s.leaving || !s.connected) {
-              this.changed(); await sleep(s.bot ? 900 : 300);
+            if (s.leaving || !s.connected) {
+              this.changed(); await sleep(300);
               a = blackjack.basicStrategy(hs[i], up, legal);
             } else {
               this.pending = { seat: s.seat };
@@ -188,7 +177,6 @@ export class BlackjackTable extends CasinoTable {
     }
     this.changed();
     await this.settleRound(rows);
-    for (const s of players) if (s.bot && s.lastNet && this.r() < 0.25) this.botSay(s, s.lastNet > 0 ? 'Nice!' : 'Bad beat.');
   }
 
   protected gameView(you: number | null): Partial<TableView> {
