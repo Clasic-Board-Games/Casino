@@ -5,6 +5,7 @@
 //
 // The 3D felt is drawn from the live felt's own DOM (zones, labels, chips, puck), so it always matches the layout
 // on screen, classic or crapless. three.js is loaded only when the first throw plays.
+import { currentDice } from '../looks.js';
 import type * as THREE_NS from 'three';
 import { THROW_TABLE, THROW_TIMING, type TableView, type ThrowPath } from '@paper-moon/rules';
 import { esc, fmt } from '../ui.js';
@@ -24,7 +25,8 @@ const ease = (t: number) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 export function dieSvg(v: number) {
-  return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="4" y="4" width="92" height="92" rx="20" fill="#d42a1c" stroke="rgba(0,0,0,.25)" stroke-width="2"/><rect x="4" y="4" width="92" height="46" rx="20" fill="#ff6a4f" opacity=".35"/>${PIP[v].map(([x, y]) => `<circle cx="${8 + x * 84}" cy="${8 + y * 84}" r="8.5" fill="#fbf8f1"/>`).join('')}</svg>`;
+  const d = currentDice(), face = d?.face ?? '#d42a1c', hi = d ? '#ffffff' : '#ff6a4f', pip = d?.pip ?? '#fbf8f1';
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="4" y="4" width="92" height="92" rx="20" fill="${face}" stroke="${d?.edge ?? 'rgba(0,0,0,.25)'}" stroke-width="2"/><rect x="4" y="4" width="92" height="46" rx="20" fill="${hi}" opacity="${d ? '.18' : '.35'}"/>${PIP[v].map(([x, y]) => `<circle cx="${8 + x * 84}" cy="${8 + y * 84}" r="8.5" fill="${pip}"/>`).join('')}</svg>`;
 }
 
 // ---- sound: short synthesized clacks, no files ------------------------------------------------------------------
@@ -144,6 +146,8 @@ export class ThrowCam {
   private feltCanvas = document.createElement('canvas');
   private betGroup!: THREE_NS.Group;
   private dice: { g: THREE_NS.Group; m: THREE_NS.Mesh }[] = [];
+  private repaintDice: () => void = () => {};
+  private diceKey = 'null';
   private rings: { m: THREE_NS.Mesh; t: number }[] = [];
   private camNow: Pose | null = null;
   private tween: { from: Pose; to: Pose; dur: number; lift: number; t: number; done: () => void } | null = null;
@@ -246,19 +250,33 @@ export class ThrowCam {
     for (const x of [-12, 0, 12]) { const p = new T.PointLight('#ffd49a', 22, 40, 1.6); p.position.set(x, 16, 0); scene.add(p); }
     // Bets (rebuilt from the live felt for each throw).
     this.betGroup = new T.Group(); scene.add(this.betGroup);
-    // Dice: rounded red cubes with cream pips.
+    // Dice: rounded red cubes with cream pips (or the shooter's Locker casino dice, repainted per throw).
+    const paintFace = (g: CanvasRenderingContext2D, w: number, v: number) => {
+      const d = currentDice();
+      const gg = g.createRadialGradient(80, 70, 10, 128, 128, 190);
+      if (d) { gg.addColorStop(0, '#ffffff'); gg.addColorStop(.25, d.face); gg.addColorStop(1, d.edge); }
+      else { gg.addColorStop(0, '#ff6a4f'); gg.addColorStop(.8, '#c4231b'); gg.addColorStop(1, '#9c1712'); }
+      g.fillStyle = gg; g.fillRect(0, 0, w, w);
+      for (const [px, py] of PIP[v]) {
+        const x = px * w, y = py * w, rr = w * .088;
+        g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(x + 2, y + 3, rr + 2, 0, 7); g.fill();
+        g.fillStyle = d?.pip ?? '#fbf8f1'; g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill();
+        g.fillStyle = 'rgba(0,0,0,.12)'; g.beginPath(); g.arc(x + rr * .25, y + rr * .3, rr * .7, 0, 7); g.fill();
+      }
+    };
     const faceMats = FACEV.map(v => new T.MeshPhysicalMaterial({
-      map: tex(256, 256, (g, w) => {
-        const gg = g.createRadialGradient(80, 70, 10, 128, 128, 190); gg.addColorStop(0, '#ff6a4f'); gg.addColorStop(.8, '#c4231b'); gg.addColorStop(1, '#9c1712');
-        g.fillStyle = gg; g.fillRect(0, 0, w, w);
-        for (const [px, py] of PIP[v]) {
-          const x = px * w, y = py * w, rr = w * .088;
-          g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(x + 2, y + 3, rr + 2, 0, 7); g.fill();
-          g.fillStyle = '#fbf8f1'; g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill();
-          g.fillStyle = 'rgba(0,0,0,.12)'; g.beginPath(); g.arc(x + rr * .25, y + rr * .3, rr * .7, 0, 7); g.fill();
-        }
-      }), roughness: .22, clearcoat: 1, clearcoatRoughness: .12,
+      map: tex(256, 256, (g, w) => paintFace(g, w, v)), roughness: .22, clearcoat: 1, clearcoatRoughness: .12,
     }));
+    this.repaintDice = () => {
+      const key = JSON.stringify(currentDice());
+      if (key === this.diceKey) return;
+      this.diceKey = key;
+      faceMats.forEach((m, i) => {
+        const c = (m.map as THREE_NS.CanvasTexture).image as HTMLCanvasElement;
+        paintFace(c.getContext('2d')!, c.width, FACEV[i]);
+        m.map!.needsUpdate = true;
+      });
+    };
     const geo = new T.BoxGeometry(1, 1, 1, 7, 7, 7);
     { const p = geo.attributes.position, n = geo.attributes.normal, rr = .15, h = .5 - rr, v = new T.Vector3(), c = new T.Vector3();
       for (let i = 0; i < p.count; i++) {
@@ -397,6 +415,7 @@ export class ThrowCam {
     try { T = await this.load(); } catch { onLanded(); return; }
     const roll = v.dice!.roll!;
     this.skipping = false; this.holding = null;
+    this.repaintDice();
     this.resize();
     const home = this.dress(felt);
     const want = [roll.d1, roll.d2];

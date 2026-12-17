@@ -10,7 +10,7 @@ export function shade(hex: string, k: number) {
 const chipOf = (v: number) => CHIPS.find(c => c.v === v) ?? CHIPS[0];
 
 /** One chip face. `ring` draws a seat-colour ring and puts initials on it (other players' bets). */
-export function chipFace(v: number, size: number, opts: { text?: string; ring?: string; layers?: number; grey?: boolean } = {}) {
+export function chipFace(v: number, size: number, opts: { text?: string; ring?: string; layers?: number; grey?: boolean; look?: { main: string; edge: string } | null } = {}) {
   const c = chipOf(v);
   const n = Math.max(1, Math.min(10, opts.layers ?? 1));
   const color = opts.grey ? '#8b8f98' : c.color;
@@ -21,20 +21,20 @@ export function chipFace(v: number, size: number, opts: { text?: string; ring?: 
   const text = opts.text ?? shortAmt(v);
   const fs = Math.max(7, Math.round(size * (text.length > 3 ? 0.22 : text.length > 2 ? 0.25 : 0.31)));
   const style = `width:${size}px;height:${size}px;border:${Math.max(1, Math.round(size * 0.04))}px solid ${shade(color, 0.7)};`
-    + `background:radial-gradient(circle,#fbf8f1 0 38%,transparent 39%),radial-gradient(circle,transparent 0 44%,rgba(251,248,241,.9) 45% 48%,transparent 49%),radial-gradient(circle,${color} 0 68%,transparent 69%),repeating-conic-gradient(from 9deg,#fbf8f1 0 16deg,${color} 16deg 60deg);`
+    + `background:radial-gradient(circle,#fbf8f1 0 38%,transparent 39%),radial-gradient(circle,transparent 0 44%,rgba(251,248,241,.9) 45% 48%,transparent 49%),radial-gradient(circle,${color} 0 68%,transparent 69%),repeating-conic-gradient(from 9deg,${opts.look && !opts.grey ? opts.look.edge : '#fbf8f1'} 0 16deg,${color} 16deg 60deg);`
     + `color:${opts.ring ? '#14100c' : opts.grey ? '#555' : c.ink};font-size:${fs}px;box-shadow:${sh.join(',')};transform:translateY(-${(n - 1) * 2}px)`;
   return `<span class="chip" style="${style}">${text}</span>`;
 }
 
-/** A bet stack on a spot: chips sized to the amount, top chip shows the amount (or initials for others). */
-export function stack(amount: number, size: number, opts: { initials?: string; color?: string; grey?: boolean } = {}) {
+/** A bet stack on a spot: chips sized to the amount, top chip shows the amount (or initials for others). look: the owner's Locker chip style. */
+export function stack(amount: number, size: number, opts: { initials?: string; color?: string; grey?: boolean; look?: { main: string; edge: string } | null } = {}) {
   const chips = chipStack(amount, 8);
   const top = chips[chips.length - 1] ?? 5;
   const big = chips[0] ?? top;
-  return chipFace(opts.initials ? big : top, size, { text: opts.initials ?? shortAmt(amount), ring: opts.color, layers: Math.min(chips.length, 8), grey: opts.grey });
+  return chipFace(opts.initials ? big : top, size, { text: opts.initials ?? shortAmt(amount), ring: opts.color, layers: Math.min(chips.length, 8), grey: opts.grey, look: opts.look });
 }
 
 /** Chip rack buttons. */
-export function rackChip(v: number, size: number, on: boolean) {
-  return `<button class="rk${on ? ' on' : ''}" data-chip="${v}" aria-label="${v} chip" aria-pressed="${on}">${chipFace(v, size, { layers: 3 })}</button>`;
+export function rackChip(v: number, size: number, on: boolean, look: { main: string; edge: string } | null = null) {
+  return `<button class="rk${on ? ' on' : ''}" data-chip="${v}" aria-label="${v} chip" aria-pressed="${on}">${chipFace(v, size, { layers: 3, look })}</button>`;
 }
