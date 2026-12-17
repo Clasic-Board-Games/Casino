@@ -756,3 +756,39 @@ button.onoff.on { background: #1f7a4d; border-color: #5fe08b; color: #eafff2; }
 button.onoff.off { background: #14161b; border-color: #fbf8f1; color: #fbf8f1; }
 .cstage.pressing .mybet { animation: pressglow 1s ease-in-out infinite alternate; cursor: pointer; }
 @keyframes pressglow { from { filter: drop-shadow(0 0 0 #f2c14e); } to { filter: drop-shadow(0 0 7px #f2c14e); } }
+
+/* ---- Paper Moon Bank (loans) ------------------------------------------------------------- */
+.owepill { display: flex; align-items: center; gap: 6px; background: rgba(255, 106, 77, .14); border: 1px solid rgba(255, 138, 110, .6); border-radius: 99px; padding: 6px 12px; color: var(--ink); }
+.owepill svg { color: #ff9a82; } .owepill span { font-size: 13px; color: #ffc3b5; font-weight: 500; }
+.loan .lhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.loan .lhead h2 { margin: 0; font-size: 21px; } .loan .lhead .bankic { color: var(--gold); width: 26px; height: 26px; }
+.loan .lgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.loan .lowe { background: rgba(0, 0, 0, .28); border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px; padding: 14px 16px; }
+.eyebrow.coral, .coralt { color: #ffb4a3; }
+.lamt { font: 800 38px/1.1 var(--head); margin: 4px 0 10px; } .lamt.dim { color: var(--dim); }
+.lmeta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--dim); margin-bottom: 6px; flex-wrap: wrap; }
+.lbar, .lpaid { height: 10px; border-radius: 99px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.lbar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ffc94a, #ff6a4d); }
+.lpaid { height: 5px; margin-top: 5px; } .lpaid i { display: block; height: 100%; background: var(--win); }
+.lauto { display: flex; gap: 8px; align-items: center; margin: 12px 0 6px; font-size: 13px; color: #cfd4e6; }
+.lhist h3 { margin-bottom: 2px; }
+.owes { display: inline-block; font-size: 11px; font-weight: 600; color: #ffc3b5; background: rgba(255, 106, 77, .16); border: 1px solid rgba(255, 138, 110, .45); border-radius: 99px; padding: 0 7px; margin-left: 6px; white-space: nowrap; }
+.brow .owes { margin: 0 4px 0 0; }
+.owesline { margin: 4px 0 0; } .owesline .owes { margin-left: 0; }
+.lbtop { display: flex; justify-content: space-between; padding: 4px 0; }
+.lrow { display: flex; gap: 10px; align-items: center; padding: 8px 6px; border-top: 1px solid rgba(255, 255, 255, .07); border-radius: 8px; }
+.lrow.me { background: rgba(255, 201, 74, .1); } .lrow img { border-radius: 50%; } .tiny { font-size: 11px; }
+.lpills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.lpills button { padding: 8px 12px; font-size: 14px; } .lpills button.on { background: var(--gold); color: #1a1405; }
+.lsum { background: rgba(0, 0, 0, .28); border-radius: 12px; padding: 2px 14px; margin: 12px 0 0; }
+.lsum .kv:last-child { border-bottom: 0; }
+#M .warn { margin: 12px 0 0; }
+.seg.dimmed { opacity: .4; pointer-events: none; }
+.fchatbox .chatlog .sys { color: var(--dim); font-style: italic; }
+.loanpaid { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 8px; background: rgba(0, 0, 0, .3); border-radius: 10px; padding: 6px 10px; font-size: 13px; }
+.loanpaid .bankic { color: var(--win); flex: none; }
+@media (max-width: 700px) {
+  .loan .lgrid { grid-template-columns: 1fr; }
+  .owepill span { display: none; }
+  .lamt { font-size: 32px; }
+}

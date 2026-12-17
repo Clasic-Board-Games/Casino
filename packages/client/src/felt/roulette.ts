@@ -4,6 +4,7 @@
 import { fmt, roulette, type TableView } from '@paper-moon/rules';
 import { V, spotChips } from '../table.js';
 import { esc, signed } from '../ui.js';
+import { loanIcon } from '../loans.js';
 import type { Felt } from './index.js';
 import { fit, patch, q } from './util.js';
 import { wheelHtml } from './wheel.js';
@@ -166,6 +167,7 @@ function popup(el: HTMLElement, v: TableView, pocket: number) {
     ${r.wins.length ? `<div class="wins">${r.wins.map(x => `<div class="wrow"><span>${esc(x.name)}</span><span class="note">${fmt(x.bet)}</span><span class="note">${x.pay}</span><b>+${fmt(x.win)}${x.partage ? ' back' : ''}</b></div>`).join('')}</div>`
       : `<p class="note">Your ${fmt(r.staked)} on the layout was swept. Same bet puts it back in one tap.</p>`}
     <div class="ptot"><span>On the layout <b>${fmt(r.staked)}</b></span><span>Paid back <b>${fmt(r.back)}</b></span><span>Net <b class="${r.net > 0 ? 'win' : r.net < 0 ? 'loss' : ''}">${signed(r.net)}</b></span></div>
+    ${v.seats[v.you]?.repaid ? `<div class="loanpaid">${loanIcon}<span><b>${fmt(v.seats[v.you]!.repaid!)}</b> went to your bank loan · you owe <b>${fmt(v.seats[v.you]!.owes ?? 0)}</b></span></div>` : ''}
     ${table ? `<div class="rlwho">${table}</div>` : ''}
     <div class="row"><button class="pri" data-closepop>Back to the table</button><span class="note">Next spin in about ${Math.round(v.rl!.resultMs / 1000 - REVEAL_MS / 1000)} seconds, then ${v.betSeconds} to bet</span></div>`;
   pop.hidden = false;

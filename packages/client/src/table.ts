@@ -12,6 +12,7 @@ import { bridge } from './launcher-bridge.js';
 import { saveSetting, settings } from './launcher.js';
 import { authed, forget, remember } from './net.js';
 import { $, $$, esc, modal, onLongPress, signed, toast } from './ui.js';
+import { loanIcon, owesTag } from './loans.js';
 import { voice } from './voice.js';
 import { FELT_GAMES, dev as devCams, setBetNames, camSlot, clearCams, fillCams, placeFeltCams } from './cams.js';
 import { RoomEvent } from 'livekit-client';
@@ -309,8 +310,8 @@ function renderSeats(v: TableView) {
     const bets = Object.entries(s.bets).filter(([, a]) => a > 0);
     const me = i === v.you;
     const head = onFelt
-      ? `<div class="sh">${bridge.avatarImg(s.id!, s.name, 26)}<b>${esc(me ? 'You' : s.name)}</b></div>`
-      : camSlot('rail', i);
+      ? `<div class="sh">${bridge.avatarImg(s.id!, s.name, 26)}<b>${esc(me ? 'You' : s.name)}</b>${owesTag(s.owes, true)}</div>`
+      : `${camSlot('rail', i)}${s.owes ? `<div class="owesline">${owesTag(s.owes, true)}</div>` : ''}`;
     return `<div class="seatcard cseat${onFelt ? ' compact' : ''}${me ? ' me' : ''}${s.connected ? '' : ' away'}${s.ready ? ' ready' : ''}" style="--seat:${s.color}">
       ${head}
       ${s.ready ? `<div class="readytag">✓ ${me ? 'You are' : `${esc(s.name)} is`} ready</div>` : ''}
@@ -334,7 +335,8 @@ function showResults(v: TableView) {
   const parts = Object.entries(r).filter(([, x]) => x !== 0).map(([k, x]) => `${label(k)} ${signed(x)}`);
   if (me.lastNet !== 0 || parts.length) {
     const b = $('#resultPop');
-    b.innerHTML = `<b class="${me.lastNet >= 0 ? 'win' : 'loss'}">${me.lastNet >= 0 ? 'You win ' : 'You lose '}${fmt(Math.abs(me.lastNet))}</b><span>${esc(parts.slice(0, 5).join(' · '))}</span>`;
+    b.innerHTML = `<b class="${me.lastNet >= 0 ? 'win' : 'loss'}">${me.lastNet >= 0 ? 'You win ' : 'You lose '}${fmt(Math.abs(me.lastNet))}</b><span>${esc(parts.slice(0, 5).join(' · '))}</span>
+      ${me.repaid ? `<div class="loanpaid">${loanIcon}<span><b>${fmt(me.repaid)}</b> went to your bank loan · you owe <b>${fmt(me.owes ?? 0)}</b></span></div>` : ''}`;
     b.hidden = false; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
     setTimeout(() => { b.hidden = true; }, 3000);
   }
