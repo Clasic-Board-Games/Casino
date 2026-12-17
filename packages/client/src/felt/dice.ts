@@ -9,6 +9,7 @@ import { V, send, spotChips } from '../table.js';
 import { esc, toast } from '../ui.js';
 import type { Felt } from './index.js';
 import { patch, q } from './util.js';
+import { ThrowCam } from './throw3d.js';
 
 const PIPS: Record<number, number[]> = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
 const face = (n: number, cls: string) => `<div class="face ${cls}">${Array.from({ length: 9 }, (_, i) => `<i${PIPS[n].includes(i + 1) ? ' class="p"' : ''}></i>`).join('')}</div>`;
@@ -138,6 +139,8 @@ function zoomTo(box: HTMLElement, stage: HTMLElement, w: number, h: number) {
 
 function make(rollhouse: boolean): Felt {
   let key = '';
+  /** Rollhouse: the 3D throw cam over the felt. */
+  let cam: ThrowCam | null = null;
   let mode: keyof typeof W = rollhouse ? 'rollhouse' : 'desk';
   const build = (el: HTMLElement, v: TableView) => {
     const d = v.dice!;
@@ -162,6 +165,8 @@ function make(rollhouse: boolean): Felt {
     setup(el) {
       key = ''; lastSeq = -1;
       el.innerHTML = `<div class="cbox"><div data-stage></div></div>`;
+      cam = null;
+      if (rollhouse) { cam = new ThrowCam(el); cam.preload(); }
       el.addEventListener('click', e => {
         const t = (e.target as HTMLElement).closest<HTMLElement>('[data-ptab]');
         if (t) { e.stopPropagation(); phoneTab = t.dataset.ptab as typeof phoneTab; if (V) this.render(V, el); }
@@ -204,8 +209,17 @@ function make(rollhouse: boolean): Felt {
       // Dice.
       const dice = stage.querySelectorAll<HTMLElement>('.die');
       const ro = q(stage, '[data-readout]') ?? q(stage, '[data-call]');
+      // Rollhouse: the shooter's throw plays in 3D over the felt; the band dice and the stickman's call wait for it.
+      const throwing = !!(cam && d.throw && d.roll && d.throw.seq === d.roll.seq && v.phase === 'dealing' && d.roll.seq !== lastSeq);
+      if (throwing) {
+        const r = d.roll!;
+        void cam!.play(v, d.throw!, q(stage, '.tfelt')!, () => {
+          if (ro && lastSeq === r.seq) ro.innerHTML = `<i>STICKMAN</i><b>${r.d1} + ${r.d2} = ${r.total}</b><span>${esc(r.call)}</span>`;
+        });
+      }
+      cam?.view(v);
       if (d.roll && (d.roll.seq !== lastSeq || faces)) {
-        const fresh = lastSeq !== -1 && d.roll.seq !== lastSeq;
+        const fresh = lastSeq !== -1 && d.roll.seq !== lastSeq && !throwing;
         faces = false;
         lastSeq = d.roll.seq;
         const vals = [d.roll.d1, d.roll.d2];
@@ -216,7 +230,8 @@ function make(rollhouse: boolean): Felt {
           die.classList.remove('roll'); void die.offsetWidth;
           if (fresh) die.classList.add('roll');
         });
-        if (ro) {
+        if (ro && throwing) ro.innerHTML = `<i>STICKMAN</i><span>${esc(v.message)}</span>`;
+        else if (ro) {
           ro.innerHTML = '';
           const r = d.roll;
           setTimeout(() => { ro.innerHTML = `${rollhouse ? '<i>STICKMAN</i>' : ''}<b>${r.d1} + ${r.d2} = ${r.total}</b><span>${esc(r.call)}</span>`; }, fresh ? 2200 : 0);

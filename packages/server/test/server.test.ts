@@ -235,6 +235,35 @@ describe('Paper Moon Casino server', () => {
     }
   }, 60000);
 
+  it('Rollhouse: every seat gets the same 3D throw while the dice fly, and it hits the back wall (classic and crapless)', async () => {
+    for (const crapless of [false, true]) {
+      const a = client(`Oz-${crapless}`), b = client(`Pia-${crapless}`);
+      const ta = await a.create('rollhouse', { tier: 'low', crapless });
+      ignore(ta, 'chat', 'chat:history', 'pong', 'locked', 'toast');
+      await next<any>(ta, 'view', m => m.you != null && m.dice.shooter === m.you);
+      const tb = await b.joinById(ta.roomId);
+      ignore(tb, 'chat', 'chat:history', 'pong', 'locked', 'toast');
+      await next<any>(tb, 'view', m => m.you != null);
+      const seenA = next<any>(ta, 'view', m => m.phase === 'dealing' && !!m.dice.throw, 20000);
+      const seenB = next<any>(tb, 'view', m => m.phase === 'dealing' && !!m.dice.throw, 20000);
+      ta.send('roll');
+      const [va, vb] = await Promise.all([seenA, seenB]);
+      expect(va.dice.throw).toEqual(vb.dice.throw);
+      const p = va.dice.throw;
+      expect(p.seq).toBe(va.dice.roll.seq);
+      expect(p.f.length).toBe(p.frames * 14);
+      expect(p.up.every((u: number) => u >= 0 && u < 6)).toBe(true);
+      // Both dice bank off the diamond wall (kind 2) and finish flat on the felt inside the tub.
+      for (const die of [0, 1]) expect(p.hits.some((_: number, i: number) => i % 4 === 0 && p.hits[i + 1] === 2 && p.hits[i + 2] === die)).toBe(true);
+      const last = p.f.slice(-14);
+      expect(last[1]).toBeLessThan(56); expect(last[8]).toBeLessThan(56);
+      // The path is dropped once the roll settles.
+      const done = await next<any>(tb, 'view', m => m.phase === 'result', 20000);
+      expect(done.dice.throw).toBeNull();
+      await tb.leave(); await ta.leave();
+    }
+  }, 60000);
+
   it('Velvet Nine, Velvet Ace and Showdown play full rounds', async () => {
     for (const [game, spot] of [['velvet-nine', 'B'], ['velvet-ace', 'main'], ['showdown', 'ante']] as const) {
       const c = client(`Cy-${game}`);

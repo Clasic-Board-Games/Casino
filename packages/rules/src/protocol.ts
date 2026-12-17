@@ -37,7 +37,21 @@ export interface DiceView {
   shooter: number | null;
   roll: { d1: number; d2: number; total: number; call: string; seq: number } | null;
   history: number[];
+  /** Rollhouse: the 3D throw for the current roll, sent only while the dice are in the air (phase 'dealing'). */
+  throw?: ThrowPath | null;
 }
+/**
+ * One recorded dice throw down the Rollhouse tub (see THROW_TABLE). The server simulates it once and every seat plays
+ * the same path. f: per frame, per die, x y z (x100) and quaternion x y z w (x10000), all integers. up: index of
+ * the box face that ends up on top for each die (+x, -x, +y, -y, +z, -z); the client turns the die model so the
+ * rolled number sits on that face. hits: per contact [frame, kind, die, strength x10] with kind 0 felt, 1 side
+ * wall, 2 back wall (rubber diamonds), 3 die on die.
+ */
+export interface ThrowPath { seq: number; fps: number; frames: number; f: number[]; up: [number, number]; hits: number[] }
+/** Rollhouse tub in die units (a die is 1 wide). x runs from the shooter's end (-len) to the diamond wall (+len). */
+export const THROW_TABLE = { len: 18, wid: 8.45, wall: 3.2, band: 4.8 } as const;
+/** Camera timing around a throw (ms): the swoop overhead before the dice fly, and the zoom onto them after. */
+export const THROW_TIMING = { swoop: 1100, zoom: 850 } as const;
 export interface BacView {
   P: Card[]; B: Card[]; pt: number | null; bt: number | null; w: 'P' | 'B' | 'T' | null;
   /** Cards shown so far (the squeeze reveals them one by one). */
