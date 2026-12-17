@@ -1,7 +1,8 @@
 // Domeroll (glass dome: everyone bets the same roll; the dome pops once every seat pressed Ready) and Rollhouse
 // (a shooter throws the dice when ready, and the dice pass on a seven out). Neither table has a roll timer.
 import type { Client } from '@colyseus/core';
-import { craps, die, type GameId, type TableMeta, type TableView } from '@paper-moon/rules';
+import { craps, die, THROW_TIMING, type GameId, type TableMeta, type TableView, type ThrowPath } from '@paper-moon/rules';
+import { simulateThrow, throwMs } from '../throw.js';
 import { CasinoTable, sleep, type CreateOptions, type Seat } from './CasinoTable.js';
 
 abstract class DiceTable extends CasinoTable {
@@ -9,6 +10,10 @@ abstract class DiceTable extends CasinoTable {
   st: craps.CrapsState = { point: null, climb: [] };
   roll: { d1: number; d2: number; total: number; call: string; seq: number } | null = null;
   history: number[] = [];
+  /** Rollhouse: the 3D throw of the current roll (every seat plays the same one). */
+  path: ThrowPath | null = null;
+  /** Rollhouse throws the dice down a 3D tub; Domeroll pops them in the dome. */
+  protected throws3d = false;
   protected needsBetsToStart = false;
   protected timedBetting = false;
 
@@ -30,8 +35,11 @@ abstract class DiceTable extends CasinoTable {
     this.message = shooter ? `${shooter.name} rolls…` : 'The dome pops…';
     this.sub = '';
     this.roll = { d1, d2, total: d1 + d2, call: callText, seq: this.round };
+    this.path = this.throws3d ? simulateThrow(this.round) : null;
     this.changed();
-    await sleep(2600); // the dice tumble on every screen
+    // The dice tumble on every screen: Rollhouse swoops the camera overhead, plays the throw and zooms onto the dice.
+    await sleep(this.path ? THROW_TIMING.swoop + throwMs(this.path) + THROW_TIMING.zoom : 2600);
+    this.path = null;
     const rows = [];
     let result: craps.RollResult | null = null;
     for (const s of this.seats) {
@@ -54,7 +62,7 @@ abstract class DiceTable extends CasinoTable {
   }
 
   protected gameView(): Partial<TableView> {
-    return { dice: { crapless: this.rules.crapless, odds: this.rules.odds, fieldTwelve: this.rules.fieldTwelve, buyLay: this.rules.buyLay, point: this.st.point, climb: this.st.climb, shooter: this.shooterSeat(), roll: this.roll, history: this.history } };
+    return { dice: { crapless: this.rules.crapless, odds: this.rules.odds, fieldTwelve: this.rules.fieldTwelve, buyLay: this.rules.buyLay, point: this.st.point, climb: this.st.climb, shooter: this.shooterSeat(), roll: this.roll, history: this.history, throw: this.phase === 'dealing' ? this.path : null } };
   }
   protected shooterSeat(): number | null { return null; }
   /** Bets On/Off: { on: true | false | null } (null goes back to the table default). */
@@ -77,6 +85,7 @@ export class DomerollTable extends DiceTable {
 export class RollhouseTable extends DiceTable {
   game: GameId = 'rollhouse';
   shooter: number | null = null;
+  protected throws3d = true;
   private rollNow = false;
   protected baseRules() { return craps.ROLLHOUSE_RULES; }
   protected shooterSeat() { return this.shooter; }

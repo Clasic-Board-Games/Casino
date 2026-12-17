@@ -756,3 +756,31 @@ button.onoff.on { background: #1f7a4d; border-color: #5fe08b; color: #eafff2; }
 button.onoff.off { background: #14161b; border-color: #fbf8f1; color: #fbf8f1; }
 .cstage.pressing .mybet { animation: pressglow 1s ease-in-out infinite alternate; cursor: pointer; }
 @keyframes pressglow { from { filter: drop-shadow(0 0 0 #f2c14e); } to { filter: drop-shadow(0 0 7px #f2c14e); } }
+
+/* ---- Rollhouse throw cam (felt/throw3d.ts) ---- */
+.throwcam { position: absolute; inset: 0; z-index: 15; opacity: 0; pointer-events: none; transition: opacity .3s; font-family: Inter, sans-serif; container-type: size; }
+.throwcam.on { opacity: 1; pointer-events: auto; }
+.throwcam canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.throwcam-on .resultpop { display: none !important; }
+.tcflash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at var(--fx, 85%) var(--fy, 50%), rgba(255, 220, 140, .35), transparent 30%); }
+.tchint { position: absolute; left: 50%; bottom: 5cqh; transform: translateX(-50%); font-weight: 700; font-size: clamp(11px, 2.6cqh, 15px); color: #fff; background: rgba(14, 16, 20, .75); padding: .4em 1em; border-radius: 999px; opacity: 0; transition: opacity .3s; white-space: nowrap; }
+.tchint.show { opacity: 1; }
+.tcbtns { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 8px; }
+.tcbtns button { border: 1px solid #444a56; background: rgba(14, 16, 20, .8); color: #ebe7e0; border-radius: 999px; padding: 0 14px; min-height: 40px; min-width: 40px; font: 800 14px Inter, sans-serif; cursor: pointer; }
+.tccard { position: absolute; left: 50%; top: 66%; transform: translate(-50%, -50%) scale(.6); opacity: 0; pointer-events: none; transition: opacity .25s, transform .45s cubic-bezier(.2, 1.5, .4, 1); display: flex; flex-direction: column; align-items: center; gap: 1.4cqh; text-align: center; filter: drop-shadow(0 20px 40px rgba(0, 0, 0, .6)); cursor: pointer; }
+.tccard.show { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
+.tcfaces { display: flex; align-items: center; gap: 2.2cqh; background: rgba(14, 16, 20, .9); border: 2px solid #f2c14e; border-radius: 3cqh; padding: 2cqh 3.4cqh; }
+.tcfaces svg { width: 14cqh; height: 14cqh; }
+.tcfaces .op { font: 400 6cqh/1 'Alfa Slab One', Georgia, serif; color: #cfcac2; }
+.tcfaces .tot { font: 400 14cqh/1 'Alfa Slab One', Georgia, serif; color: #f2c14e; min-width: 1.1em; }
+.tccall { background: #2a2e37; color: #fff; font: 400 clamp(14px, 4.4cqh, 30px)/1.15 'Alfa Slab One', Georgia, serif; padding: 1.2cqh 3cqh; border-radius: 999px; box-shadow: 0 5px 0 #14161b; max-width: 92cqw; }
+.tccall.win { background: #1f9d6a; box-shadow: 0 5px 0 #0d5f3d; }
+.tccall.lose { background: #ff5a36; box-shadow: 0 5px 0 #a3321b; }
+.tccall.pt { background: #f2c14e; color: #2a1d03; box-shadow: 0 5px 0 #9a6a10; }
+.tcnet:empty { display: none; }
+.tcnet { background: rgba(14, 16, 20, .88); border-radius: 999px; padding: .4em 1.1em; font-size: clamp(13px, 2.8cqh, 18px); }
+.tcnet .win { color: #61e3a3; } .tcnet .loss { color: #ff8a70; }
+@container (max-height: 440px) {
+  .tcfaces svg { width: 17cqh; height: 17cqh; } .tcfaces .tot { font-size: 17cqh; }
+  .tccall { font-size: 5.6cqh; } .tcnet { font-size: 3.6cqh; }
+}
