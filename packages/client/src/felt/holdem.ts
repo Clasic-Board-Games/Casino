@@ -42,7 +42,7 @@ function seatHtml(v: TableView, i: number) {
       </div>
       <div class="sp play"><span class="lbl">PLAY</span>${seatChips(i, 'play', 28)}</div>
     </div>
-    <div class="hecol"><div class="hole">${h?.hole ? h.hole.map((c, j) => card(c, 44, j >= from ? 'deal' : '', j)).join('') : ''}</div>
+    <div class="hecol"><div class="hole" data-back="${i}">${h?.hole ? h.hole.map((c, j) => card(c, 44, j >= from ? 'deal' : '', j)).join('') : ''}</div>
     ${res ? `<div class="heres ${res.net > 0 ? 'win' : res.net < 0 ? 'loss' : ''}"><b>${esc(res.hand)}</b>${res.outcome === 'fold' ? ' · fold' : ''}</div>` : h?.acted && !h.folded && v.holdem!.street !== 'show' ? '<div class="heres">✓</div>' : ''}
     </div><div class="plate">${s ? esc(s.name) : 'Open seat'}</div>
   </div>`;

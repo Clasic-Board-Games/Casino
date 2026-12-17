@@ -13,6 +13,7 @@ import { saveSetting, settings } from './launcher.js';
 import { authed, forget, remember } from './net.js';
 import { $, $$, esc, modal, onLongPress, signed, toast } from './ui.js';
 import { loanIcon, owesTag } from './loans.js';
+import { applyCasinoLooks, chipLookOf, onCasinoLooks } from './looks.js';
 import { voice } from './voice.js';
 import { FELT_GAMES, dev as devCams, setBetNames, camSlot, clearCams, fillCams, placeFeltCams } from './cams.js';
 import { RoomEvent } from 'livekit-client';
@@ -108,6 +109,7 @@ function onView(v: TableView) {
   if (fresh) setupGame(v.game);
   if (v.round !== lastRound && v.phase === 'betting') { undo = []; lastRound = v.round; }
   document.body.dataset.game = v.game;
+  applyCasinoLooks(v);
   document.body.classList.toggle('watching', v.watching);
   renderTop(v);
   felt!.render(v, $('#felt'));
@@ -182,7 +184,7 @@ function renderRack(v: TableView) {
         <button data-r="rebet" ${betting && !felt$ ? '' : 'disabled'}>Same bet</button>
         <button data-r="double" ${betting && !felt$ ? '' : 'disabled'}>Same ×2</button>
       </div>
-      <div class="chips" role="radiogroup" aria-label="Chip">${chips.map(c => rackChip(c, innerHeight < 500 ? 42 : 60, c === chip)).join('')}</div>
+      <div class="chips" role="radiogroup" aria-label="Chip">${chips.map(c => rackChip(c, innerHeight < 500 ? 42 : 60, c === chip, chipLookOf(v.you))).join('')}</div>
       <div class="rackright">${readyBtn}<div class="acts" id="acts">${felt!.actions?.(v) ?? ''}</div></div>`;
 }
 
@@ -288,10 +290,10 @@ export function spotChips(spot: string, size = 34, max = 4) {
   if (!V) return '';
   let html = '';
   const others = V.seats.filter(s => s && s.seat !== V!.you && s.bets[spot]);
-  for (const s of others.slice(0, max)) html += `<span class="obet" title="${esc(s!.name)} ${fmt(s!.bets[spot])}">${stack(s!.bets[spot], Math.round(size * 0.78), { initials: s!.initials, color: s!.color })}</span>`;
+  for (const s of others.slice(0, max)) html += `<span class="obet" title="${esc(s!.name)} ${fmt(s!.bets[spot])}">${stack(s!.bets[spot], Math.round(size * 0.78), { initials: s!.initials, color: s!.color, look: chipLookOf(s!.seat) })}</span>`;
   if (others.length > max) html += `<span class="more">+${others.length - max}</span>`;
   const me = mySeat();
-  if (me?.bets[spot]) html += `<span class="mybet" data-bet="${spot}" title="Your bet: ${fmt(me.bets[spot])}. Drag off to take it down; right-click or long-press for one chip.">${stack(me.bets[spot], size)}<i class="lk" aria-hidden="true">🔒</i></span>`;
+  if (me?.bets[spot]) html += `<span class="mybet" data-bet="${spot}" title="Your bet: ${fmt(me.bets[spot])}. Drag off to take it down; right-click or long-press for one chip.">${stack(me.bets[spot], size, { look: chipLookOf(me.seat) })}<i class="lk" aria-hidden="true">🔒</i></span>`;
   return html ? `<span class="stacks">${html}</span>` : '';
 }
 
@@ -408,6 +410,8 @@ export function initTable() {
   voice.onChange(() => { renderMedia(); if (V) renderSeats(V); });
   document.addEventListener('rerack', () => { if (V) renderRack(V); });
   addEventListener('resize', () => { if (V && felt) { felt.render(V, $('#felt')); renderSeats(V); } });
+  // Locker looks (felt, chips, dice, card backs) can land after the first draw.
+  onCasinoLooks(() => { if (V && felt) { felt.render(V, $('#felt')); renderRack(V); } });
   void onLongPress; void app;
 }
 
@@ -416,6 +420,6 @@ export function seatChips(seat: number, spot: string, size = 34) {
   const s = V?.seats[seat];
   const a = s?.bets[spot];
   if (!s || !a) return '';
-  if (seat === V!.you) return `<span class="mybet" data-bet="${spot}" title="Your bet: ${fmt(a)}">${stack(a, size)}<i class="lk" aria-hidden="true">🔒</i></span>`;
-  return `<span class="obet" title="${esc(s.name)} ${fmt(a)}">${stack(a, Math.round(size * 0.9), { initials: s.initials, color: s.color })}</span>`;
+  if (seat === V!.you) return `<span class="mybet" data-bet="${spot}" title="Your bet: ${fmt(a)}">${stack(a, size, { look: chipLookOf(seat) })}<i class="lk" aria-hidden="true">🔒</i></span>`;
+  return `<span class="obet" title="${esc(s.name)} ${fmt(a)}">${stack(a, Math.round(size * 0.9), { initials: s.initials, color: s.color, look: chipLookOf(seat) })}</span>`;
 }
