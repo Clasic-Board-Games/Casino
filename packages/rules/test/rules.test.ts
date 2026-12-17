@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chipStack, rackChips, rng, craps, baccarat, blackjack, holdem, roulette, type Card } from '../src/index.js';
+import { chipStack, rackChips, rng, craps, baccarat, blackjack, holdem, roulette, MemoryChipBank, loanRoom, autoRepayOf, type Card } from '../src/index.js';
 
 const C = (s: string): Card => { const r = { A: 1, T: 10, J: 11, Q: 12, K: 13 }[s[0]] ?? Number(s[0]); return { r, s: s[1] as Card['s'] }; };
 const cards = (s: string) => s.split(' ').map(C);
@@ -273,5 +273,29 @@ describe('roulette', () => {
     expect(seen.size).toBe(38);
     expect(roulette.describe(17)).toBe('17 Black · Odd · 1 to 18 · 2nd 12 · 2nd column');
     expect(roulette.label(37)).toBe('00');
+  });
+});
+
+describe('Paper Moon Bank (in-memory copy of the launcher rules)', () => {
+  it('5% once, 100K limit, 10% auto-repay, repay, board', () => {
+    const b = new MemoryChipBank(() => Date.parse('2026-12-16T18:00:00Z'));
+    b.name('a', 'Ana', 'F');
+    expect(b.borrow('a', 20000)).toMatchObject({ ok: true, interest: 1000, owed: 21000 });
+    expect(b.summary('a').chips).toBe(30000);
+    expect(b.summary('a').loan!.room).toBe(80000);
+    expect(b.borrow('a', 80001).ok).toBe(false);
+    expect(loanRoom(105000)).toBe(0);
+    expect(autoRepayOf(2000, 21000)).toBe(200);
+    expect(autoRepayOf(-2000, 21000)).toBe(0);
+    expect(autoRepayOf(5000, 105)).toBe(105);
+    const r = b.settle('r1', [{ playerId: 'a', delta: 2000 }]);
+    expect(r.repaid!.a).toBe(200);
+    expect(r.loans!.a).toBe(20800);
+    expect(r.balances.a).toBe(31800);
+    expect(b.leaderboard('win', null)[0].value).toBe(2000);
+    expect(b.loanBoard()[0]).toMatchObject({ displayName: 'Ana', owed: 20800, paid: 200 });
+    expect(b.repay('a', 999999)).toMatchObject({ ok: true, paid: 20800, owed: 0 });
+    expect(b.loanBoard()).toHaveLength(0);
+    expect(b.loanHistory('a').map(h => h.kind)).toEqual(['repay', 'auto', 'borrow']);
   });
 });

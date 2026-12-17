@@ -1,10 +1,11 @@
 // The Paper Moon Casino floor: chip bank, Low/Mid/High rooms, friends' tables, game cards with Quick Seat,
 // live tables, chip boards and floor chat.
-import { CHIP_VALUES, GAMES, GAME_INFO, LIMITS, TIERS, fmt, type GameId, type TableMeta, type Tier } from '@paper-moon/rules';
+import { CHIP_VALUES, GAMES, GAME_INFO, LIMITS, TIERS, fmt, type GameId, type LoanRow, type LoanSummary, type TableMeta, type Tier } from '@paper-moon/rules';
 import type { Room } from 'colyseus.js';
 import { app } from './app.js';
 import { chipFace } from './chips.js';
 import { bridge } from './launcher-bridge.js';
+import { initLoans, loanBoardHtml, onLoanHistory, onLoaned, owesTag, renderLoan } from './loans.js';
 import { authed } from './net.js';
 import { $, $$, esc, modal, signed, toast } from './ui.js';
 
@@ -12,15 +13,17 @@ interface Listing { roomId: string; name: string; clients: number; metadata?: Ta
 export interface Wallet {
   allowed?: boolean; error?: string; chips: number; onFelt: number; streak: number; checkedInToday: boolean; nextStreakBonus: number; streakTable: number[];
   canTopUp: boolean; topUpTo: number; toppedUpToday: boolean; canRescue: boolean; rescue: number; rescuedToday: boolean; checkin?: { bonus: number; day: number } | null;
+  loan?: LoanSummary;
 }
 
 let hub: Room | null = null;
 const rooms = new Map<string, Listing>();
 let wallet: Wallet | null = null;
 let tier: Tier = (localStorage.getItem('pm-tier') as Tier) || 'low';
-let board: { board: 'chips' | 'win'; scope: 'family' | 'site' } = { board: 'chips', scope: 'family' };
-let boardRows: { playerId: string; displayName: string; familyName: string; value: number }[] = [];
-let chat: { id: string; name: string; text: string }[] = [];
+let board: { board: 'chips' | 'win' | 'loans'; scope: 'family' | 'site' } = { board: 'chips', scope: 'family' };
+let boardRows: { playerId: string; displayName: string; familyName: string; value: number; owes?: number }[] = [];
+let loanRows: LoanRow[] = [];
+let chat: { id: string; name: string; text: string; sys?: boolean }[] = [];
 let online: { id: string; name: string; fam: string | null }[] = [];
 let shownCheckin = false;
 let onSeat: ((roomId: string) => void) | null = null;
@@ -52,13 +55,18 @@ export async function connectHub(seat: (roomId: string) => void) {
     if (r.ok) toast(r.kind === 'rescue' ? `Rescue grant added: +${fmt(r.added)}` : `Topped up: +${fmt(r.added)}`); else toast(r.error ?? 'Not available right now.', { error: true });
   });
   hub.onMessage('board', (b: any) => { boardRows = b.rows ?? []; renderBoard(); });
+  hub.onMessage('loans', (rows: LoanRow[]) => { loanRows = rows ?? []; renderBoard(); });
+  hub.onMessage('loansChanged', () => { if (board.board === 'loans') hub?.send('loans'); });
+  hub.onMessage('loaned', onLoaned);
+  hub.onMessage('loanHistory', onLoanHistory);
   hub.onMessage('history', (h: any[]) => showHistory(h));
   hub.onMessage('seat', (r: { roomId?: string; error?: string }) => { seatPending = 0; if (r.roomId) onSeat?.(r.roomId); else toast(r.error ?? 'No seat right now.', { error: true }); });
   hub.onMessage('chatHistory', (l: any[]) => { chat = l; renderChat(); });
   hub.onMessage('chat', (l: any) => { chat.push(l); if (chat.length > 100) chat.shift(); renderChat(); });
   hub.onMessage('online', (l: any[]) => { online = l; renderOnline(); renderTables(); });
   hub.onLeave(() => { hub = null; setTimeout(() => void connectHub(seat), 3000); });
-  hub.send('board', board);
+  sendBoard();
+  hub.send('loanHistory');
 }
 
 export function initHub() {
@@ -85,16 +93,19 @@ export function initHub() {
   $('#boardTabs').addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-scope],[data-board]'); if (!b) return;
     if (b.dataset.scope) board.scope = b.dataset.scope as 'family' | 'site';
-    if (b.dataset.board) board.board = b.dataset.board as 'chips' | 'win';
-    hub?.send('board', board); renderBoard();
+    if (b.dataset.board) board.board = b.dataset.board as 'chips' | 'win' | 'loans';
+    sendBoard(); renderBoard();
   });
   $('#fsay').addEventListener('submit', e => {
     e.preventDefault(); const i = $<HTMLInputElement>('#fmsg'); const t = i.value.trim();
     if (t) hub?.send('chat', { text: t }); i.value = '';
   });
   bridge.onChange(renderTables);
+  initLoans({ send: (t, m) => hub?.send(t, m), wallet: () => wallet });
   renderBank(); renderTables(); renderBoard();
 }
+
+function sendBoard() { if (board.board === 'loans') hub?.send('loans'); else hub?.send('board', board); }
 
 let seatPending = 0;
 function quickSeat(game: GameId, crapless?: boolean, wheel?: 'euro' | 'amer') {
@@ -168,6 +179,7 @@ function renderBank() {
     <div class="streak">${days}</div>
     <div class="row"><button class="link" data-history>Chip history</button><button class="link" data-earn>How to earn chips</button><span class="grow"></span><span class="note">Play chips only. Never bought, sold or cashed out.</span></div>`;
   $$('[data-bank]').forEach(el => { el.textContent = fmt(w.chips); });
+  renderLoan();
 }
 
 export function moonLogo(size = 40) {
@@ -183,7 +195,7 @@ function isFriend(s: { id: string | null; fam: string | null }) {
 function tableRow(r: Listing, friend: boolean) {
   const m = r.metadata!;
   const g = GAME_INFO[m.game];
-  const ppl = m.seats.map(s => `<span class="who${isFriend(s) ? ' fr' : ''}">${bridge.avatarImg(s.id ?? '', s.name, 20)}${esc(s.name)}</span>`).join('');
+  const ppl = m.seats.map(s => `<span class="who${isFriend(s) ? ' fr' : ''}">${bridge.avatarImg(s.id ?? '', s.name, 20)}${esc(s.name)}${owesTag(s.owes)}</span>`).join('');
   return `<div class="trow${friend ? ' friend' : ''}"><img src="./art/${m.game}.jpg" alt="" class="tthumb"><div class="grow"><b>${esc(m.name)}</b>
     <div class="note">${esc(g.name)} · ${LIMITS[m.tier].label} ${fmt(LIMITS[m.tier].min)}–${fmt(LIMITS[m.tier].max)}${m.crapless ? ' · Crapless' : ''}${m.wheel ? (m.wheel === 'amer' ? ' · Double zero' : ' · Single zero') : ''} · ${m.open} open seat${m.open === 1 ? '' : 's'}</div><div class="whos">${ppl}</div></div>
     <div class="col">${m.open > 0 ? `<button class="pri" data-join="${r.roomId}">Join</button>` : ''}<button data-watch="${r.roomId}">Watch</button></div></div>`;
@@ -212,14 +224,17 @@ function renderTables() {
 function renderBoard() {
   $$('#boardTabs [data-scope]').forEach(b => b.classList.toggle('on', b.dataset.scope === board.scope));
   $$('#boardTabs [data-board]').forEach(b => b.classList.toggle('on', b.dataset.board === board.board));
+  // The Loan board is always everyone on the site.
+  $('#boardTabs .seg').classList.toggle('dimmed', board.board === 'loans');
+  if (board.board === 'loans') { $('#boardList').innerHTML = loanBoardHtml(loanRows); return; }
   $('#boardList').innerHTML = boardRows.length ? boardRows.slice(0, 12).map((r, i) => `<div class="brow${r.playerId === app.me?.id ? ' me' : ''}"><span class="rank">${i + 1}</span>${bridge.avatarImg(r.playerId, r.displayName, 28)}
-    <div class="grow"><b>${esc(r.displayName)}</b><div class="note">${esc(r.familyName ?? '')}</div></div><b class="gold">${fmt(r.value)}</b></div>`).join('')
+    <div class="grow"><b>${esc(r.displayName)}</b><div class="note">${esc(r.familyName ?? '')}</div></div>${owesTag(r.owes)}<b class="gold">${fmt(r.value)}</b></div>`).join('')
     : `<p class="note">${board.board === 'win' ? 'No big wins this week yet.' : 'Nobody on the board yet.'}</p>`;
 }
 
 function renderChat() {
   const f = $('#fchat');
-  f.innerHTML = chat.slice(-60).map(m => `<div><b>${esc(m.name)}</b> ${esc(m.text)}</div>`).join('');
+  f.innerHTML = chat.slice(-60).map(m => (m.sys ? `<div class="sys">${esc(m.text)}</div>` : `<div><b>${esc(m.name)}</b> ${esc(m.text)}</div>`)).join('');
   f.scrollTop = f.scrollHeight;
 }
 function renderOnline() { $('#online').textContent = online.length ? `On the floor: ${online.map(o => o.name).join(', ')}` : ''; }

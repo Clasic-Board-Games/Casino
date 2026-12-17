@@ -51,6 +51,51 @@ describe('Paper Moon Casino server', () => {
     await hub.leave();
   });
 
+  it('Paper Moon Bank: borrow, public loan board, 10% of a win auto-repays, repay by hand', async () => {
+    const c = client('Lou');
+    const hub = await c.joinOrCreate('hub');
+    ignore(hub, 'me', 'online', 'rooms', '+', '-', 'loansChanged', 'loanHistory');
+    let chatLines: any[] = [];
+    hub.onMessage('chatHistory', () => {}); hub.onMessage('chat', (l: any) => chatLines.push(l));
+    const w0 = await next<any>(hub, 'wallet');
+    expect(w0.loan.owed).toBe(0);
+    expect(w0.loan.room).toBe(100000);
+    hub.send('loan', { action: 'borrow', amount: 120000 });
+    expect((await next<any>(hub, 'loaned')).ok).toBe(false);
+    hub.send('loan', { action: 'borrow', amount: 20000 });
+    const ok = await next<any>(hub, 'loaned');
+    expect([ok.ok, ok.amount, ok.interest, ok.owed]).toEqual([true, 20000, 1000, 21000]);
+    const w1p = next<any>(hub, 'wallet', m => m.loan?.owed === 21000);
+    hub.send('wallet');
+    const w1 = await w1p;
+    expect(w1.chips).toBe(w0.chips + 20000);
+    expect(w1.loan.room).toBe(80000);
+    hub.send('loans');
+    const board = await next<any[]>(hub, 'loans');
+    expect(board.find(r => r.displayName === 'Lou')?.owed).toBe(21000);
+    await new Promise(r => setTimeout(r, 50));
+    expect(chatLines.some(l => l.sys && /Lou borrowed 20,000/.test(l.text))).toBe(true);
+
+    // A 2,000 win at a table: 200 pays the loan.
+    const { bank } = await import('../src/bank.js');
+    const id = [...bank.summaries.keys()].find(k => /lou/.test(k))!;
+    const before = bank.available(id);
+    const repaid = await bank.settle('test-loan-1', [{ playerId: id, feltBefore: 0, feltAfter: 0, back: 2000 }]);
+    expect(repaid[id]).toBe(200);
+    expect(bank.owed(id)).toBe(20800);
+    expect(bank.available(id)).toBe(before + 1800);
+    await bank.flush();
+    expect(bank.owed(id)).toBe(20800);
+    expect(bank.available(id)).toBe(before + 1800);
+
+    hub.send('loan', { action: 'repay', amount: 20800 });
+    const paid = await next<any>(hub, 'loaned');
+    expect([paid.ok, paid.amount, paid.owed]).toEqual([true, 20800, 0]);
+    hub.send('loans');
+    expect((await next<any[]>(hub, 'loans')).some(r => r.displayName === 'Lou')).toBe(false);
+    await hub.leave();
+  });
+
   it('Domeroll: a pass line bet rides the dome and settles with the chip bank', async () => {
     const c = client('Ben');
     const hub = await c.joinOrCreate('hub');
