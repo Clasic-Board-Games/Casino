@@ -1,11 +1,12 @@
 // The Paper Moon Casino floor: the live list of tables (Colyseus' lobby), your chip bank (daily streak, top-up,
 // rescue), chip boards, floor chat, and Quick Seat (your family's or friends' table first, else a new table).
 import { LobbyRoom, matchMaker, type AuthContext, type Client } from '@colyseus/core';
-import { GAMES, GAME_INFO, TIERS, type GameId, type TableMeta, type Tier } from '@paper-moon/rules';
+import { GAMES, GAME_INFO, TIERS, loanRoom, type GameId, type TableMeta, type Tier } from '@paper-moon/rules';
 import { verifyPlayerToken, type Player } from '../auth.js';
 import { bank } from '../bank.js';
 
-interface Line { at: number; id: string; name: string; text: string }
+interface Line { at: number; id: string; name: string; text: string; sys?: boolean }
+const fmtN = (n: number) => Math.round(n).toLocaleString('en-US');
 
 export class Hub extends LobbyRoom {
   online = new Map<string, Player>();
@@ -32,6 +33,30 @@ export class Hub extends LobbyRoom {
       const p = this.online.get(c.sessionId); if (!p) return;
       try { c.send('history', await bank.backend.history(p.id)); } catch { c.send('history', []); }
     });
+    // Paper Moon Bank: borrow or repay, the public loan board, your loan history.
+    this.onMessage('loan', async (c, m: { action?: string; amount?: number }) => {
+      const p = this.online.get(c.sessionId); if (!p) return;
+      const action = m?.action === 'repay' ? 'repay' : 'borrow';
+      const amount = Math.trunc(Number(m?.amount) || 0);
+      try {
+        const r = await bank.loan(p.id, action, amount);
+        c.send('loaned', { ok: r.ok, error: r.error, action, amount: action === 'borrow' ? r.borrowed ?? 0 : r.paid ?? 0, interest: r.interest ?? 0, owed: bank.owed(p.id) });
+        if (r.ok) {
+          const owed = bank.owed(p.id);
+          if (action === 'borrow') this.sysLine(`Bank: ${p.name} borrowed ${fmtN(r.borrowed ?? amount)} chips (owes ${fmtN(owed)})`);
+          else if (!owed) this.sysLine(`Bank: ${p.name} paid off a loan`);
+          this.broadcast('loansChanged', {});
+        }
+      } catch (e: any) { c.send('loaned', { ok: false, action, error: 'The bank is busy. Try again in a moment.' }); console.warn('[hub] loan', e?.message); }
+      void this.sendWallet(c, false, true);
+    });
+    this.onMessage('loans', async c => {
+      try { c.send('loans', await bank.backend.loans()); } catch { c.send('loans', []); }
+    });
+    this.onMessage('loanHistory', async c => {
+      const p = this.online.get(c.sessionId); if (!p) return;
+      try { c.send('loanHistory', await bank.backend.loanHistory(p.id)); } catch { c.send('loanHistory', []); }
+    });
     this.onMessage('quickSeat', async (c, m: { game: GameId; tier?: Tier; friends?: string[]; crapless?: boolean; wheel?: 'euro' | 'amer' }) => {
       const p = this.online.get(c.sessionId); if (!p) return;
       try { c.send('seat', { roomId: await this.quickSeat(p, m) }); } catch (e: any) { c.send('seat', { error: e.message }); }
@@ -55,6 +80,12 @@ export class Hub extends LobbyRoom {
   }
 
   onDispose() { bank.off('changed', this.onBank); }
+
+  private sysLine(text: string) {
+    const l: Line = { at: Date.now(), id: '', name: 'Bank', text, sys: true };
+    this.chat.push(l); if (this.chat.length > 150) this.chat.shift();
+    this.broadcast('chat', l);
+  }
 
   private onBank = (ids: string[]) => {
     for (const c of this.clients) { const p = this.online.get(c.sessionId); if (p && ids.includes(p.id)) void this.sendWallet(c, false, true); }
@@ -84,7 +115,9 @@ export class Hub extends LobbyRoom {
     try {
       const s = cached && bank.summaries.has(p.id) ? bank.summaries.get(p.id)! : (await bank.load([p.id], checkin))[p.id];
       if (!s?.allowed) return c.send('wallet', { allowed: false });
-      c.send('wallet', { ...s, chips: bank.available(p.id), onFelt: bank.felt(p.id) });
+      const owed = bank.owed(p.id);
+      const loan = s.loan ? { ...s.loan, owed, room: loanRoom(owed), borrowed: owed ? s.loan.borrowed : 0, paid: owed ? s.loan.paid : 0 } : undefined;
+      c.send('wallet', { ...s, chips: bank.available(p.id), onFelt: bank.felt(p.id), loan });
     } catch (e: any) {
       c.send('wallet', { error: 'The chip bank is not answering. Your chips are safe; try again in a moment.' });
       console.warn('[hub] wallet', e?.message);

@@ -20,7 +20,20 @@ All are `POST {LAUNCHER_API_URL}/v1/casino/<name>` with `X-Game-Id: paper-moon` 
 | `claim` | `{ playerId, kind: 'topup' \| 'rescue' }` | Daily top-up to 5,000 or the 1,000 rescue grant. |
 | `settle` | `{ ref, entries: [{ playerId, delta, note }] }` | One table round. Idempotent on `ref` (`<roomId>-<round>`). |
 | `leaderboard` | `{ playerId, board: 'chips' \| 'win', scope: 'family' \| 'site' }` | Chip boards on the floor. |
-| `history` | `{ playerId }` | Chip history sheet. |
+| `history` | `{ playerId }` | Chip history sheet; `loans` in the reply is the Paper Moon Bank loan history. |
+| `loan` | `{ playerId, action: 'borrow' \| 'repay', amount }` | Paper Moon Bank. 200 `{ ok, ..., wallet }` or 409 `{ ok: false, error, wallet }`. |
+| `loans` | `{}` | The public loan board: everyone with a loan out. |
+
+## Paper Moon Bank (loans)
+
+Borrow up to 100,000 chips at a time (borrowed and still unpaid); 5% is added once, so borrowing 20,000 means owing
+21,000. Pay back by hand from the floor's Bank panel any time. 10% of every winning round (`delta > 0`) pays the loan
+down until it is cleared: the launcher does this inside `settle` and replies with `loans` (still owed) and `repaid`.
+This server makes the same cut when it queues a win (`autoRepayOf` in the rules package) so the bank you can bet
+from is right before the launcher confirms; the outbox entry keeps the expected `net`. The wallet summary carries
+`loan` (owed, borrowed, paid, room, limit, rate, autoRepay, min). Top-up and rescue still work while someone owes.
+Loans are public: the floor's Chip boards have a Loans tab, chip board rows and seat cards show an Owes tag, and the
+floor chat says when someone borrows or pays a loan off. An older launcher without loans just shows no Bank panel.
 
 ## How a round moves chips
 

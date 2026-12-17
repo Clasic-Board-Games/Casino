@@ -23,6 +23,8 @@ export interface Seat {
   leaving: boolean;
   bets: Record<string, number>;
   lastNet: number | null;
+  /** Chips of last round's win that went to the seat's bank loan. */
+  repaid?: number | null;
   /** Spot -> net chips for the last round (for the result toasts). */
   results: Record<string, number> | null;
   /** Last round's bets, for "Same bet". */
@@ -339,7 +341,8 @@ export abstract class CasinoTable extends Room {
       r.seat.lastNet = net; r.seat.results = r.results;
       out.push({ playerId: r.seat.id!, feltBefore: r.feltBefore, feltAfter, back: r.back, note: r.note });
     }
-    await bank.settle(`${this.roomId}-${this.roundId}`, out);
+    const repaid = await bank.settle(`${this.roomId}-${this.roundId}`, out);
+    for (const r of rows) r.seat.repaid = repaid[r.seat.id!] || null;
     // People who left wait only for their locked bets.
     for (const s of this.seats) if (s?.leaving && !Object.keys(s.bets).length) { this.seats[s.seat] = null; this.system(`${s.name} left.`); }
     this.registerSeats();
@@ -385,7 +388,7 @@ export abstract class CasinoTable extends Room {
       this.phase = 'result';
       this.changed();
       await sleep(this.resultMs);
-      for (const s of this.seats) if (s) s.results = null;
+      for (const s of this.seats) if (s) { s.results = null; s.repaid = null; }
     }
     this.phase = 'betting'; this.deadline = null; this.message = 'Place your bets'; this.sub = '';
     this.changed();
@@ -440,6 +443,7 @@ export abstract class CasinoTable extends Room {
     return {
       seat: s.seat, id: s.id, name: s.name, color: s.color, initials: initials(s.name),
       bank: this.bankOf(s), connected: s.connected, bets: s.bets, lastNet: s.lastNet, fam: s.fam, working: s.working ?? null,
+      owes: bank.owed(s.id!), repaid: this.phase === 'result' ? s.repaid ?? null : null,
       ...(this.showReady && this.phase === 'betting' && this.ready.has(s.id!) ? { ready: true } : {}),
     };
   }
@@ -461,7 +465,7 @@ export abstract class CasinoTable extends Room {
   private async publishMeta() {
     const meta: TableMeta = {
       game: this.game, tier: this.tier, name: this.tableName, phase: this.phase,
-      seats: this.seats.filter(Boolean).map(s => ({ id: s!.id, name: s!.name, fam: s!.fam })),
+      seats: this.seats.filter(Boolean).map(s => ({ id: s!.id, name: s!.name, fam: s!.fam, owes: bank.owed(s!.id!) })),
       open: this.seats.filter(s => !s).length,
       humans: this.people().filter(s => !s.leaving).length, createdBy: this.hostId, ...this.metaExtra(),
     };

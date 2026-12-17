@@ -87,13 +87,20 @@ app.post('/v1/casino/claim', signed((req, res) => {
 }));
 app.post('/v1/casino/settle', signed((req, res) => {
   const r = chips.settle(String(req.body?.ref), (req.body?.entries ?? []).map((e: any) => ({ playerId: String(e.playerId), delta: Number(e.delta), note: e.note })));
-  res.status(r.duplicate ? 200 : 201).json({ ref: req.body?.ref, balances: r.balances });
+  res.status(r.duplicate ? 200 : 201).json({ ref: req.body?.ref, balances: r.balances, loans: r.loans, repaid: r.repaid });
 }));
+app.post('/v1/casino/loan', signed((req, res) => {
+  const id = String(req.body?.playerId); const action = req.body?.action;
+  if (action !== 'borrow' && action !== 'repay') return res.status(422).json({ error: 'action must be borrow or repay.' });
+  const r = action === 'borrow' ? chips.borrow(id, Number(req.body?.amount)) : chips.repay(id, Number(req.body?.amount));
+  res.status(r.ok ? 200 : 409).json({ ...r, wallet: chips.summary(id) });
+}));
+app.post('/v1/casino/loans', signed((_req, res) => res.json({ rows: chips.loanBoard() })));
 app.post('/v1/casino/leaderboard', signed((req, res) => {
   const id = String(req.body?.playerId);
   res.json({ rows: chips.leaderboard(req.body?.board === 'win' ? 'win' : 'chips', req.body?.scope === 'family' ? db.players[id]?.fam ?? null : null), familyName: 'Dev family' });
 }));
-app.post('/v1/casino/history', signed((req, res) => res.json({ entries: chips.history(String(req.body?.playerId)) })));
+app.post('/v1/casino/history', signed((req, res) => res.json({ entries: chips.history(String(req.body?.playerId)), loans: chips.loanHistory(String(req.body?.playerId)) })));
 app.post('/v1/reports', signed((req, res) => { db.reports.push(req.body); save(); res.status(202).json({ ok: true }); }));
 
 app.listen(PORT, () => console.log(`Dev launcher on :${PORT} (dev secrets unless set)`));

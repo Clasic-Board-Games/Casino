@@ -25,6 +25,10 @@ export interface SeatView {
   working?: boolean | null;
   /** Domeroll: this person pressed Ready in the current betting window (every seat sees it). */
   ready?: boolean;
+  /** Paper Moon Bank: what this person owes (public, shown as an Owes tag). */
+  owes?: number;
+  /** Chips of last round's win that paid the loan (10% auto-repay). */
+  repaid?: number | null;
 }
 
 export interface DiceView {
@@ -102,7 +106,7 @@ export interface TableView {
 /** Listing metadata for the hub (Colyseus room metadata). */
 export interface TableMeta {
   game: GameId; tier: Tier; name: string; phase: Phase;
-  seats: { id: string | null; name: string; fam: string | null }[];
+  seats: { id: string | null; name: string; fam: string | null; owes?: number }[];
   open: number; humans: number; crapless?: boolean; wheel?: 'euro' | 'amer'; createdBy: string;
 }
 
